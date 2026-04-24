@@ -1,0 +1,70 @@
+# ========================
+# Python
+# ========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+dist/
+build/
+.venv/
+venv/
+*.whl
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+*.cover
+
+# ========================
+# Node / Next.js
+# ========================
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+
+# ========================
+# Environment & Secrets
+# ========================
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+serviceAccountKey.json
+firebase-credentials.json
+
+# ========================
+# Database
+# ========================
+*.db
+*.sqlite3
+instance/
+
+# ========================
+# IDE
+# ========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ========================
+# OS
+# ========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ========================
+# Misc
+# ========================
+*.log
+*.tmp
+.cache/
+
+.claude

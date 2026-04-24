@@ -1,0 +1,29 @@
+"""Register all API v1 blueprints with the smorest Api."""
+
+
+def register_blueprints(smorest_api):
+    from app.api.v1.admin import blp as admin_blp
+    from app.api.v1.appointments import blp as appointments_blp
+    from app.api.v1.auth import blp as auth_blp
+    from app.api.v1.beds import blp as beds_blp
+    from app.api.v1.billing import blp as billing_blp
+    from app.api.v1.config_routes import blp as config_blp
+    from app.api.v1.consultations import blp as consultations_blp
+    from app.api.v1.doctors import blp as doctors_blp
+    from app.api.v1.health import blp as health_blp
+    from app.api.v1.labs import blp as labs_blp
+    from app.api.v1.patients import blp as patients_blp
+    from app.api.v1.prescriptions import blp as prescriptions_blp
+
+    smorest_api.register_blueprint(health_blp, url_prefix="/api/v1")
+    smorest_api.register_blueprint(config_blp, url_prefix="/api/v1/config")
+    smorest_api.register_blueprint(auth_blp, url_prefix="/api/v1/auth")
+    smorest_api.register_blueprint(patients_blp, url_prefix="/api/v1/patients")
+    smorest_api.register_blueprint(doctors_blp, url_prefix="/api/v1/doctors")
+    smorest_api.register_blueprint(appointments_blp, url_prefix="/api/v1/appointments")
+    smorest_api.register_blueprint(consultations_blp, url_prefix="/api/v1/consultations")
+    smorest_api.register_blueprint(prescriptions_blp, url_prefix="/api/v1/prescriptions")
+    smorest_api.register_blueprint(labs_blp, url_prefix="/api/v1/labs")
+    smorest_api.register_blueprint(billing_blp, url_prefix="/api/v1/billing")
+    smorest_api.register_blueprint(beds_blp, url_prefix="/api/v1/beds")
+    smorest_api.register_blueprint(admin_blp, url_prefix="/api/v1/admin")

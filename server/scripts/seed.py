@@ -1,0 +1,274 @@
+"""
+Seed script — creates default hospital, seed users, and sample demo data.
+
+Idempotent: safe to run multiple times.
+
+Usage:
+    flask seed          (CLI command)
+    python scripts/seed.py  (standalone)
+"""
+
+import sys
+from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+
+def run_seed():
+    from app.extensions import bcrypt, db
+    from app.models.admission import Admission
+    from app.models.appointment import Appointment
+    from app.models.bed import Bed
+    from app.models.consultation import Consultation
+    from app.models.doctor import Doctor, DoctorSchedule
+    from app.models.hospital import Hospital
+    from app.models.invoice import Invoice
+    from app.models.patient import Patient
+    from app.models.prescription import Prescription, PrescriptionItem
+    from app.models.user import User
+
+    print("Seeding database...")
+
+    # 1. Default hospital
+    hospital = Hospital.query.filter_by(id=1).first()
+    if not hospital:
+        hospital = Hospital(
+            id=1,
+            name="MedFlow General Hospital",
+            address="123 Health Street",
+            city="Bangalore",
+            state="Karnataka",
+            phone="+91-80-12345678",
+            license_number="MF-DEV-001",
+        )
+        db.session.add(hospital)
+        db.session.commit()
+        print("  Created default hospital")
+    else:
+        print("  Hospital already exists")
+
+    # 2. Seed users
+    seed_users = [
+        {
+            "email": "admin@medflow.dev",
+            "password": "admin123",
+            "first_name": "Admin",
+            "last_name": "User",
+            "role": "admin",
+        },
+        {
+            "email": "doctor@medflow.dev",
+            "password": "doctor123",
+            "first_name": "Anil",
+            "last_name": "Sharma",
+            "role": "doctor",
+        },
+        {
+            "email": "patient@medflow.dev",
+            "password": "patient123",
+            "first_name": "Priya",
+            "last_name": "Patel",
+            "role": "patient",
+        },
+    ]
+
+    created_users = {}
+    for u in seed_users:
+        existing = User.query.filter_by(email=u["email"]).first()
+        if not existing:
+            user = User(
+                email=u["email"],
+                password_hash=bcrypt.generate_password_hash(u["password"]).decode("utf-8"),
+                first_name=u["first_name"],
+                last_name=u["last_name"],
+                role=u["role"],
+                hospital_id=1,
+            )
+            db.session.add(user)
+            db.session.flush()
+            created_users[u["role"]] = user
+            print(f"  Created user: {u['email']} ({u['role']})")
+        else:
+            created_users[u["role"]] = existing
+            print(f"  User already exists: {u['email']}")
+
+    db.session.commit()
+
+    # 3. Doctor profile
+    doctor_user = created_users["doctor"]
+    doctor = Doctor.query.filter_by(user_id=doctor_user.id).first()
+    if not doctor:
+        doctor = Doctor(
+            user_id=doctor_user.id,
+            hospital_id=1,
+            specialization="General Medicine",
+            department="Medicine",
+            qualification="MBBS, MD",
+            license_number="MCI-12345",
+            consultation_fee=500.0,
+        )
+        db.session.add(doctor)
+        db.session.flush()
+
+        # Schedule: Mon-Fri, morning + evening
+        for day in range(5):
+            for start, end in [(time(9, 0), time(13, 0)), (time(14, 0), time(17, 0))]:
+                db.session.add(DoctorSchedule(
+                    doctor_id=doctor.id,
+                    hospital_id=1,
+                    day_of_week=day,
+                    start_time=start,
+                    end_time=end,
+                    slot_duration_minutes=30,
+                ))
+        db.session.commit()
+        print("  Created doctor profile with schedule")
+    else:
+        print("  Doctor profile already exists")
+
+    # 4. Patient profile
+    patient_user = created_users["patient"]
+    patient = Patient.query.filter_by(user_id=patient_user.id).first()
+    if not patient:
+        patient = Patient(
+            user_id=patient_user.id,
+            hospital_id=1,
+            uhid="MF-0001-0001",
+            first_name="Priya",
+            last_name="Patel",
+            date_of_birth=date(1990, 5, 15),
+            gender="female",
+            blood_group="B+",
+            phone="+91-9876543210",
+            email="patient@medflow.dev",
+            allergies=["Penicillin"],
+            medical_history={"conditions": ["Mild asthma"], "notes": "Well controlled"},
+        )
+        db.session.add(patient)
+        db.session.commit()
+        print("  Created patient profile")
+    else:
+        print("  Patient profile already exists")
+
+    # 5. Sample appointment (tomorrow)
+    tomorrow = date.today() + timedelta(days=1)
+    appt = Appointment.query.filter_by(
+        patient_id=patient.id, doctor_id=doctor.id, scheduled_date=tomorrow
+    ).first()
+    if not appt:
+        appt = Appointment(
+            patient_id=patient.id,
+            doctor_id=doctor.id,
+            hospital_id=1,
+            scheduled_date=tomorrow,
+            slot_start=time(9, 0),
+            slot_end=time(9, 30),
+            status="scheduled",
+            appointment_type="opd",
+            reason="Routine check-up",
+        )
+        db.session.add(appt)
+        db.session.commit()
+        print(f"  Created appointment for {tomorrow}")
+    else:
+        print("  Appointment already exists")
+
+    # 6. Beds (5 General, 3 Semi-Private, 2 ICU)
+    if Bed.query.filter_by(hospital_id=1).count() == 0:
+        beds = []
+        for i in range(1, 6):
+            beds.append(Bed(hospital_id=1, ward_name="General Ward", bed_number=f"GW-{i:02d}", bed_type="general"))
+        for i in range(1, 4):
+            beds.append(Bed(hospital_id=1, ward_name="Semi-Private", bed_number=f"SP-{i:02d}", bed_type="semi_private"))
+        for i in range(1, 3):
+            beds.append(Bed(hospital_id=1, ward_name="ICU", bed_number=f"ICU-{i:02d}", bed_type="icu"))
+        db.session.add_all(beds)
+        db.session.commit()
+        print("  Created 10 beds (5 General, 3 Semi-Private, 2 ICU)")
+    else:
+        print("  Beds already exist")
+
+    # 7. Sample consultation with SOAP (for a past appointment)
+    past_appt = Appointment.query.filter_by(status="completed", hospital_id=1).first()
+    if not past_appt:
+        past_appt = Appointment(
+            patient_id=patient.id,
+            doctor_id=doctor.id,
+            hospital_id=1,
+            scheduled_date=date.today() - timedelta(days=3),
+            slot_start=time(10, 0),
+            slot_end=time(10, 30),
+            status="completed",
+            appointment_type="opd",
+            reason="Headache and fever",
+        )
+        db.session.add(past_appt)
+        db.session.flush()
+
+        consultation = Consultation(
+            appointment_id=past_appt.id,
+            patient_id=patient.id,
+            doctor_id=doctor.id,
+            hospital_id=1,
+            subjective="Patient reports persistent headache for 3 days with mild fever",
+            objective="BP 130/85, Temperature 99.2F, mild tenderness in temporal region",
+            assessment="Tension-type headache with viral fever",
+            plan="Prescribe analgesics, antipyretics. Follow up in 1 week.",
+            diagnosis="Tension-type headache",
+            icd10_codes=[{"code": "G44.2", "description": "Tension-type headache"}],
+            vitals={"bp_systolic": 130, "bp_diastolic": 85, "pulse": 78, "temperature": 99.2, "spo2": 98},
+            status="completed",
+        )
+        db.session.add(consultation)
+        db.session.flush()
+
+        # Prescription
+        rx = Prescription(
+            consultation_id=consultation.id,
+            patient_id=patient.id,
+            doctor_id=doctor.id,
+            hospital_id=1,
+            status="active",
+        )
+        db.session.add(rx)
+        db.session.flush()
+        db.session.add_all([
+            PrescriptionItem(prescription_id=rx.id, drug_name="Paracetamol", dosage="500mg", frequency="TID", duration="5 days", route="oral", instructions="After food"),
+            PrescriptionItem(prescription_id=rx.id, drug_name="Ibuprofen", dosage="400mg", frequency="BD", duration="3 days", route="oral", instructions="After food"),
+        ])
+
+        # Invoice
+        invoice = Invoice(
+            invoice_number="INV-1-SEED-0001",
+            hospital_id=1,
+            patient_id=patient.id,
+            appointment_id=past_appt.id,
+            line_items=[
+                {"description": "OPD Consultation - General Medicine", "amount": 500.0, "quantity": 1},
+            ],
+            subtotal=500.0,
+            total=500.0,
+            paid_amount=500.0,
+            status="paid",
+            payment_method="cash",
+            paid_at=datetime.now(timezone.utc),
+        )
+        db.session.add(invoice)
+        db.session.commit()
+        print("  Created sample consultation, prescription, and invoice")
+    else:
+        print("  Sample consultation already exists")
+
+    print("\nSeed complete. Ready for demo!")
+    print("  Login: admin@medflow.dev / admin123")
+    print("  Login: doctor@medflow.dev / doctor123")
+    print("  Login: patient@medflow.dev / patient123")
+
+
+if __name__ == "__main__":
+    from app import create_app
+
+    app = create_app()
+    with app.app_context():
+        run_seed()
