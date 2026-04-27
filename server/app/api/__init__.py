@@ -14,6 +14,7 @@ def register_blueprints(smorest_api):
     from app.api.v1.labs import blp as labs_blp
     from app.api.v1.patients import blp as patients_blp
     from app.api.v1.prescriptions import blp as prescriptions_blp
+    from app.api.v1.superadmin import blp as superadmin_blp
 
     smorest_api.register_blueprint(health_blp, url_prefix="/api/v1")
     smorest_api.register_blueprint(config_blp, url_prefix="/api/v1/config")
@@ -27,3 +28,4 @@ def register_blueprints(smorest_api):
     smorest_api.register_blueprint(billing_blp, url_prefix="/api/v1/billing")
     smorest_api.register_blueprint(beds_blp, url_prefix="/api/v1/beds")
     smorest_api.register_blueprint(admin_blp, url_prefix="/api/v1/admin")
+    smorest_api.register_blueprint(superadmin_blp, url_prefix="/api/v1/superadmin")

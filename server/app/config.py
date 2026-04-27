@@ -35,6 +35,11 @@ class BaseConfig:
     # CORS
     ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 
+    # File uploads
+    UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
+    MAX_AVATAR_SIZE = 2 * 1024 * 1024  # 2MB
+    ALLOWED_AVATAR_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+
     # Multi-tenancy
     DEFAULT_HOSPITAL_ID = int(os.getenv("DEFAULT_HOSPITAL_ID", 1))
 

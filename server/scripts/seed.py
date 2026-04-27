@@ -260,10 +260,125 @@ def run_seed():
     else:
         print("  Sample consultation already exists")
 
+    # ── Super Admin + Multi-Hospital (for FL demo) ──
+
+    # Super admin user (not scoped to any hospital)
+    sa_user = User.query.filter_by(email="superadmin@medflow.dev").first()
+    if not sa_user:
+        sa_user = User(
+            email="superadmin@medflow.dev",
+            password_hash=bcrypt.generate_password_hash("superadmin123").decode("utf-8"),
+            first_name="Super",
+            last_name="Admin",
+            role="super_admin",
+            hospital_id=None,
+        )
+        db.session.add(sa_user)
+        db.session.commit()
+        print("  Created super admin: superadmin@medflow.dev")
+    else:
+        print("  Super admin already exists")
+
+    # Additional hospitals for FL demo
+    extra_hospitals = [
+        {"id": 2, "name": "City Care Hospital", "city": "Bangalore", "state": "Karnataka", "license_number": "MF-DEV-002"},
+        {"id": 3, "name": "Sunrise Medical Center", "city": "Mumbai", "state": "Maharashtra", "license_number": "MF-DEV-003"},
+    ]
+
+    for h_data in extra_hospitals:
+        h = Hospital.query.filter_by(id=h_data["id"]).first()
+        if not h:
+            h = Hospital(**h_data, address=f"{h_data['name']} Campus", phone="+91-00-00000000")
+            db.session.add(h)
+            db.session.flush()
+
+            hid = h_data["id"]
+            suffix = hid
+
+            # Admin for this hospital
+            adm = User(
+                email=f"admin{suffix}@medflow.dev",
+                password_hash=bcrypt.generate_password_hash("admin123").decode("utf-8"),
+                first_name=f"Admin{suffix}",
+                last_name="User",
+                role="admin",
+                hospital_id=hid,
+            )
+            db.session.add(adm)
+
+            # Doctor for this hospital
+            doc_user = User(
+                email=f"doctor{suffix}@medflow.dev",
+                password_hash=bcrypt.generate_password_hash("doctor123").decode("utf-8"),
+                first_name=f"Dr. Ravi" if hid == 2 else "Dr. Meena",
+                last_name="Kumar" if hid == 2 else "Iyer",
+                role="doctor",
+                hospital_id=hid,
+            )
+            db.session.add(doc_user)
+            db.session.flush()
+
+            doc = Doctor(
+                user_id=doc_user.id,
+                hospital_id=hid,
+                specialization="Cardiology" if hid == 2 else "Pediatrics",
+                department="Medicine",
+                qualification="MBBS, MD",
+                license_number=f"MCI-{hid}0000",
+                consultation_fee=600.0 if hid == 2 else 450.0,
+            )
+            db.session.add(doc)
+            db.session.flush()
+
+            for day in range(5):
+                db.session.add(DoctorSchedule(
+                    doctor_id=doc.id, hospital_id=hid,
+                    day_of_week=day, start_time=time(9, 0),
+                    end_time=time(13, 0), slot_duration_minutes=30,
+                ))
+
+            # Patient for this hospital
+            pat_user = User(
+                email=f"patient{suffix}@medflow.dev",
+                password_hash=bcrypt.generate_password_hash("patient123").decode("utf-8"),
+                first_name="Rahul" if hid == 2 else "Anita",
+                last_name="Verma" if hid == 2 else "Nair",
+                role="patient",
+                hospital_id=hid,
+            )
+            db.session.add(pat_user)
+            db.session.flush()
+
+            pat = Patient(
+                user_id=pat_user.id,
+                hospital_id=hid,
+                uhid=f"MF-{hid:04d}-0001",
+                first_name=pat_user.first_name,
+                last_name=pat_user.last_name,
+                date_of_birth=date(1988, 3, 20) if hid == 2 else date(1995, 8, 10),
+                gender="male" if hid == 2 else "female",
+                blood_group="A+" if hid == 2 else "O-",
+                email=pat_user.email,
+            )
+            db.session.add(pat)
+
+            # Beds for this hospital
+            for i in range(1, 4):
+                db.session.add(Bed(hospital_id=hid, ward_name="General Ward", bed_number=f"GW-{i:02d}", bed_type="general"))
+            db.session.add(Bed(hospital_id=hid, ward_name="ICU", bed_number="ICU-01", bed_type="icu"))
+
+            db.session.commit()
+            print(f"  Created {h_data['name']} with admin/doctor/patient/beds")
+        else:
+            print(f"  {h_data['name']} already exists")
+
     print("\nSeed complete. Ready for demo!")
-    print("  Login: admin@medflow.dev / admin123")
-    print("  Login: doctor@medflow.dev / doctor123")
-    print("  Login: patient@medflow.dev / patient123")
+    print("  Login: superadmin@medflow.dev / superadmin123  (Super Admin)")
+    print("  Login: admin@medflow.dev / admin123             (Hospital 1 Admin)")
+    print("  Login: doctor@medflow.dev / doctor123           (Hospital 1 Doctor)")
+    print("  Login: patient@medflow.dev / patient123         (Hospital 1 Patient)")
+    print("  Login: admin2@medflow.dev / admin123            (Hospital 2 Admin)")
+    print("  Login: admin3@medflow.dev / admin123            (Hospital 3 Admin)")
 
 
 if __name__ == "__main__":

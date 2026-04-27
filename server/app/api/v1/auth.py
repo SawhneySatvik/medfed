@@ -1,9 +1,15 @@
-"""Auth routes — register, login, me, refresh."""
+"""Auth routes — register, login, me, refresh, avatar upload."""
 
+import os
+import uuid
+
+from flask import current_app, request
 from flask.views import MethodView
 from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
 from flask_smorest import Blueprint, abort
+from werkzeug.utils import secure_filename
 
+from app.extensions import db
 from app.models.user import User
 from app.schemas.auth import (
     AuthResponseSchema,
@@ -94,3 +100,49 @@ class RefreshToken(MethodView):
             },
         )
         return {"access_token": access_token, "token_type": "bearer"}
+
+
+@blp.route("/avatar")
+class AvatarUpload(MethodView):
+    @jwt_required()
+    @blp.response(200, UserSchema)
+    def post(self):
+        """Upload a profile photo."""
+        user_id = int(get_jwt_identity())
+        user = User.query.get_or_404(user_id)
+
+        if "file" not in request.files:
+            abort(400, message="No file provided")
+
+        file = request.files["file"]
+        if not file.filename:
+            abort(400, message="No file selected")
+
+        # Validate extension
+        ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+        allowed = current_app.config.get("ALLOWED_AVATAR_EXTENSIONS", {"jpg", "jpeg", "png", "webp"})
+        if ext not in allowed:
+            abort(400, message=f"File type not allowed. Use: {', '.join(allowed)}")
+
+        # Validate size
+        file.seek(0, os.SEEK_END)
+        size = file.tell()
+        file.seek(0)
+        max_size = current_app.config.get("MAX_AVATAR_SIZE", 2 * 1024 * 1024)
+        if size > max_size:
+            abort(400, message="File too large. Maximum 2MB.")
+
+        # Save file
+        upload_dir = os.path.join(
+            current_app.config.get("UPLOAD_FOLDER", "uploads"), "avatars"
+        )
+        os.makedirs(upload_dir, exist_ok=True)
+
+        filename = f"{user_id}_{uuid.uuid4().hex[:8]}.{ext}"
+        filepath = os.path.join(upload_dir, secure_filename(filename))
+        file.save(filepath)
+
+        # Update user
+        user.avatar_url = f"/uploads/avatars/{filename}"
+        db.session.commit()
+        return user

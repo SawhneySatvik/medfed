@@ -42,6 +42,17 @@ class DoctorList(MethodView):
         return doctor_service.create_doctor(data, g.hospital_id)
 
 
+@blp.route("/me")
+class DoctorMe(MethodView):
+    @role_required("doctor")
+    @blp.response(200, DoctorDetailSchema)
+    def get(self):
+        """Get own doctor profile."""
+        return doctor_service.get_doctor_by_user(
+            g.current_user_id, g.hospital_id
+        )
+
+
 @blp.route("/<int:doctor_id>")
 class DoctorDetail(MethodView):
     @inject_user_context()

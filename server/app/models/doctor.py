@@ -19,6 +19,7 @@ class Doctor(db.Model, TenantMixin, TimestampMixin):
     license_number = sa.Column(sa.String(100), nullable=True)
     consultation_fee = sa.Column(sa.Float, default=0.0, nullable=False)
     is_available = sa.Column(sa.Boolean, default=True, nullable=False)
+    accepting_new_patients = sa.Column(sa.Boolean, default=True, nullable=False)
 
     # Relationships
     user = db.relationship("User", back_populates="doctor_profile")

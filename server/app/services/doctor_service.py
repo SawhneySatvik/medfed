@@ -21,6 +21,13 @@ def get_doctor(doctor_id, hospital_id):
     ).first_or_404(description="Doctor not found")
 
 
+def get_doctor_by_user(user_id, hospital_id):
+    """Get doctor profile linked to a user account."""
+    return Doctor.query.filter_by(
+        user_id=user_id, hospital_id=hospital_id
+    ).first_or_404(description="Doctor profile not found")
+
+
 def update_doctor(doctor_id, data, hospital_id):
     """Update doctor profile."""
     doctor = get_doctor(doctor_id, hospital_id)

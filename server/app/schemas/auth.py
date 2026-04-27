@@ -33,6 +33,7 @@ class UserSchema(Schema):
     role = fields.String()
     hospital_id = fields.Integer()
     is_active = fields.Boolean()
+    avatar_url = fields.String()
     created_at = fields.DateTime()
 
 

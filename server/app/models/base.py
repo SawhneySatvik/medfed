@@ -32,7 +32,7 @@ class TenantMixin:
         return sa.Column(
             sa.Integer,
             ForeignKey("hospitals.id", ondelete="CASCADE"),
-            nullable=False,
+            nullable=True,  # Nullable for super_admin (not scoped to a hospital)
             index=True,
         )
 

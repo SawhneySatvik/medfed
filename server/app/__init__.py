@@ -42,10 +42,23 @@ def create_app(config_name=None):
 
     register_error_handlers(flask_app)
 
+    # Serve uploaded files (avatars) in dev
+    _register_uploads(flask_app)
+
     # Register CLI commands
     _register_cli(flask_app)
 
     return flask_app
+
+
+def _register_uploads(flask_app):
+    """Serve uploaded files in development."""
+    from flask import send_from_directory
+
+    @flask_app.route("/uploads/avatars/<filename>")
+    def serve_avatar(filename):
+        upload_dir = os.path.join(flask_app.config.get("UPLOAD_FOLDER", "uploads"), "avatars")
+        return send_from_directory(upload_dir, filename)
 
 
 def _register_cli(flask_app):

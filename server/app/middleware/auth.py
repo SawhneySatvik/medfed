@@ -26,7 +26,8 @@ def role_required(*allowed_roles):
             verify_jwt_in_request()
             claims = get_jwt()
             role = claims.get("role")
-            if role not in allowed_roles:
+            # super_admin bypasses all role checks
+            if role != "super_admin" and role not in allowed_roles:
                 abort(403, description="Insufficient permissions")
             g.current_user_id = int(get_jwt_identity())
             g.current_role = role

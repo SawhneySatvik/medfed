@@ -39,6 +39,17 @@ class PatientList(MethodView):
         return patient_service.create_patient(data, g.hospital_id)
 
 
+@blp.route("/me")
+class PatientMe(MethodView):
+    @role_required("patient")
+    @blp.response(200, PatientSchema)
+    def get(self):
+        """Get own patient record (for logged-in patient users)."""
+        return patient_service.get_patient_by_user(
+            g.current_user_id, g.hospital_id
+        )
+
+
 @blp.route("/<int:patient_id>")
 class PatientDetail(MethodView):
     @inject_user_context()
@@ -57,14 +68,3 @@ class PatientDetail(MethodView):
     def put(self, data, patient_id):
         """Update patient info."""
         return patient_service.update_patient(patient_id, data, g.hospital_id)
-
-
-@blp.route("/me")
-class PatientMe(MethodView):
-    @role_required("patient")
-    @blp.response(200, PatientSchema)
-    def get(self):
-        """Get own patient record (for logged-in patient users)."""
-        return patient_service.get_patient_by_user(
-            g.current_user_id, g.hospital_id
-        )

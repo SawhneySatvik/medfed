@@ -18,6 +18,7 @@ class DoctorCreateSchema(Schema):
     qualification = fields.String(required=False, validate=validate.Length(max=255))
     license_number = fields.String(required=False, validate=validate.Length(max=100))
     consultation_fee = fields.Float(load_default=0.0)
+    accepting_new_patients = fields.Boolean(load_default=True)
 
 
 class DoctorUpdateSchema(Schema):
@@ -27,6 +28,7 @@ class DoctorUpdateSchema(Schema):
     license_number = fields.String(validate=validate.Length(max=100))
     consultation_fee = fields.Float()
     is_available = fields.Boolean()
+    accepting_new_patients = fields.Boolean()
 
 
 class DoctorSchema(Schema):
@@ -38,11 +40,13 @@ class DoctorSchema(Schema):
     license_number = fields.String()
     consultation_fee = fields.Float()
     is_available = fields.Boolean()
+    accepting_new_patients = fields.Boolean()
     hospital_id = fields.Integer()
     created_at = fields.DateTime()
     # Nested user info
     user_email = fields.Method("get_user_email")
     user_name = fields.Method("get_user_name")
+    user_avatar = fields.Method("get_user_avatar")
 
     def get_user_email(self, obj):
         return obj.user.email if obj.user else None
@@ -51,6 +55,9 @@ class DoctorSchema(Schema):
         if obj.user:
             return f"{obj.user.first_name} {obj.user.last_name}"
         return None
+
+    def get_user_avatar(self, obj):
+        return obj.user.avatar_url if obj.user else None
 
 
 class DoctorDetailSchema(DoctorSchema):

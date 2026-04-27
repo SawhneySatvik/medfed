@@ -4,11 +4,13 @@ from flask import current_app
 from flask_jwt_extended import create_access_token, create_refresh_token
 
 from app.extensions import bcrypt, db
+from app.models.patient import Patient
 from app.models.user import User
+from app.utils.uhid import generate_uhid
 
 
 def register_user(email, password, first_name, last_name, role, hospital_id=None):
-    """Register a new user. Returns the created User."""
+    """Register a new user. Auto-creates Patient profile when role=patient."""
     if User.query.filter_by(email=email).first():
         return None, "Email already registered"
 
@@ -24,6 +26,20 @@ def register_user(email, password, first_name, last_name, role, hospital_id=None
         hospital_id=hospital_id,
     )
     db.session.add(user)
+    db.session.flush()  # Get user.id before creating patient
+
+    # Auto-create patient profile for patient role
+    if role == "patient":
+        patient = Patient(
+            user_id=user.id,
+            hospital_id=hospital_id,
+            uhid=generate_uhid(hospital_id),
+            first_name=first_name,
+            last_name=last_name,
+            email=email,
+        )
+        db.session.add(patient)
+
     db.session.commit()
     return user, None
 

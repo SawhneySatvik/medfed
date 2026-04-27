@@ -17,6 +17,7 @@ class User(db.Model, TenantMixin, TimestampMixin):
     role = sa.Column(sa.String(20), nullable=False)  # UserRole.value
     phone = sa.Column(sa.String(20), nullable=True)
     is_active = sa.Column(sa.Boolean, default=True, nullable=False)
+    avatar_url = sa.Column(sa.String(500), nullable=True)
 
     # Relationships
     patient_profile = db.relationship(
