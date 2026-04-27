@@ -1,0 +1,135 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * ══════════════════════════════════════════════════════
+ * MedFlow HMS — Clinical Premium Theme
+ * ══════════════════════════════════════════════════════
+ *
+ * To re-theme the entire app, edit the HSL values below.
+ * Every shadcn/ui component and Tailwind utility reads these.
+ * Format: H S% L%  (space-separated, no commas)
+ */
+
+@layer base {
+  :root {
+    /* ── Primary: Teal ───────────────────────────── */
+    --primary: 174 90% 30%;
+    --primary-foreground: 0 0% 100%;
+
+    /* ── Backgrounds ─────────────────────────────── */
+    --background: 210 20% 98%;
+    --foreground: 215 25% 15%;
+
+    /* ── Cards ───────────────────────────────────── */
+    --card: 0 0% 100%;
+    --card-foreground: 215 25% 15%;
+
+    /* ── Popovers ────────────────────────────────── */
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 25% 15%;
+
+    /* ── Secondary ───────────────────────────────── */
+    --secondary: 210 18% 96%;
+    --secondary-foreground: 215 25% 15%;
+
+    /* ── Muted ───────────────────────────────────── */
+    --muted: 210 18% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    /* ── Accent ──────────────────────────────────── */
+    --accent: 210 18% 96%;
+    --accent-foreground: 215 25% 15%;
+
+    /* ── Destructive (Red) ───────────────────────── */
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* ── Borders / Inputs ────────────────────────── */
+    --border: 214 20% 90%;
+    --input: 214 20% 90%;
+    --ring: 174 90% 30%;
+
+    /* ── Status Colors ───────────────────────────── */
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 10%;
+    --info: 199 89% 48%;
+    --info-foreground: 0 0% 100%;
+
+    /* ── Chart Palette ───────────────────────────── */
+    --chart-1: 174 90% 30%;
+    --chart-2: 199 89% 48%;
+    --chart-3: 142 71% 45%;
+    --chart-4: 38 92% 50%;
+    --chart-5: 0 84% 60%;
+
+    /* ── Sidebar (Dark Slate) ────────────────────── */
+    --sidebar: 215 28% 17%;
+    --sidebar-foreground: 210 20% 90%;
+    --sidebar-primary: 174 90% 30%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 25% 22%;
+    --sidebar-accent-foreground: 210 20% 90%;
+    --sidebar-border: 215 25% 25%;
+    --sidebar-ring: 174 90% 30%;
+
+    /* ── Radius ──────────────────────────────────── */
+    --radius: 0.625rem;
+  }
+
+  /* ── Dark Mode ──────────────────────────────────── */
+  .dark {
+    --primary: 174 72% 50%;
+    --primary-foreground: 215 28% 10%;
+
+    --background: 215 28% 10%;
+    --foreground: 210 20% 95%;
+
+    --card: 215 28% 13%;
+    --card-foreground: 210 20% 95%;
+
+    --popover: 215 28% 13%;
+    --popover-foreground: 210 20% 95%;
+
+    --secondary: 215 25% 17%;
+    --secondary-foreground: 210 20% 95%;
+
+    --muted: 215 25% 17%;
+    --muted-foreground: 215 16% 60%;
+
+    --accent: 215 25% 17%;
+    --accent-foreground: 210 20% 95%;
+
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 215 25% 22%;
+    --input: 215 25% 22%;
+    --ring: 174 72% 50%;
+
+    --chart-1: 174 72% 50%;
+    --chart-2: 199 80% 55%;
+    --chart-3: 142 60% 50%;
+    --chart-4: 38 85% 55%;
+    --chart-5: 0 72% 55%;
+
+    --sidebar: 215 32% 8%;
+    --sidebar-foreground: 210 20% 85%;
+    --sidebar-primary: 174 72% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 28% 15%;
+    --sidebar-accent-foreground: 210 20% 90%;
+    --sidebar-border: 215 25% 15%;
+    --sidebar-ring: 174 72% 50%;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

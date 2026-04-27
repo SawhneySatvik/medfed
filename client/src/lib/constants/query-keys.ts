@@ -1,0 +1,71 @@
+import type { PaginationParams } from "@/lib/types";
+
+export const queryKeys = {
+  auth: {
+    me: ["auth", "me"] as const,
+  },
+  patients: {
+    all: ["patients"] as const,
+    list: (params: PaginationParams & { q?: string }) =>
+      ["patients", "list", params] as const,
+    detail: (id: number) => ["patients", "detail", id] as const,
+    me: ["patients", "me"] as const,
+  },
+  doctors: {
+    all: ["doctors"] as const,
+    list: (params: PaginationParams) => ["doctors", "list", params] as const,
+    detail: (id: number) => ["doctors", "detail", id] as const,
+    slots: (doctorId: number, date: string) =>
+      ["doctors", "slots", doctorId, date] as const,
+  },
+  appointments: {
+    all: ["appointments"] as const,
+    list: (params: PaginationParams) =>
+      ["appointments", "list", params] as const,
+    detail: (id: number) => ["appointments", "detail", id] as const,
+  },
+  consultations: {
+    all: ["consultations"] as const,
+    detail: (id: number) => ["consultations", "detail", id] as const,
+    byPatient: (patientId: number) =>
+      ["consultations", "patient", patientId] as const,
+  },
+  prescriptions: {
+    detail: (id: number) => ["prescriptions", "detail", id] as const,
+    byPatient: (patientId: number) =>
+      ["prescriptions", "patient", patientId] as const,
+  },
+  labs: {
+    all: ["labs"] as const,
+    list: (params: PaginationParams & { status?: string }) =>
+      ["labs", "list", params] as const,
+    detail: (id: number) => ["labs", "detail", id] as const,
+    byPatient: (patientId: number) => ["labs", "patient", patientId] as const,
+  },
+  billing: {
+    all: ["billing"] as const,
+    list: (params: PaginationParams & { status?: string }) =>
+      ["billing", "list", params] as const,
+    detail: (id: number) => ["billing", "detail", id] as const,
+    byPatient: (patientId: number) =>
+      ["billing", "patient", patientId] as const,
+  },
+  beds: {
+    all: ["beds"] as const,
+    list: (params: PaginationParams & { ward_name?: string; status?: string }) =>
+      ["beds", "list", params] as const,
+    summary: ["beds", "summary"] as const,
+  },
+  admin: {
+    staff: (params: PaginationParams) => ["admin", "staff", params] as const,
+    dashboard: ["admin", "dashboard"] as const,
+  },
+  superadmin: {
+    hospitals: (params: PaginationParams) => ["superadmin", "hospitals", params] as const,
+    hospitalDetail: (id: number) => ["superadmin", "hospital", id] as const,
+    dashboard: ["superadmin", "dashboard"] as const,
+  },
+  config: {
+    features: ["config", "features"] as const,
+  },
+} as const;
