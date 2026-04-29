@@ -276,6 +276,187 @@ export interface SuperAdminDashboard {
   total_revenue: number;
 }
 
+/* ── Disease tags / patient tagging ──────────────── */
+export type TagConfidence = "suspected" | "confirmed";
+
+export interface DiseaseTag {
+  id: number;
+  slug: string;
+  display_name: string;
+  description: string | null;
+  category: string | null;
+  icd10_hint: string | null;
+  is_active: boolean;
+  created_by_user_id: number | null;
+  created_at: string;
+  updated_at: string;
+  patient_count?: number;
+}
+
+export interface DiseaseTagCreateInput {
+  slug: string;
+  display_name: string;
+  description?: string;
+  category?: string;
+  icd10_hint?: string;
+}
+
+export interface DiseaseTagUpdateInput {
+  display_name?: string;
+  description?: string;
+  category?: string;
+  icd10_hint?: string;
+  is_active?: boolean;
+}
+
+export interface PatientTag {
+  id: number;
+  patient_id: number;
+  disease_tag_id: number;
+  tagged_by_doctor_id: number | null;
+  confidence: TagConfidence;
+  notes: string | null;
+  tagged_at: string;
+  removed_at: string | null;
+  is_active: boolean;
+  hospital_id: number;
+  tag_slug: string | null;
+  tag_display_name: string | null;
+  tag_category: string | null;
+}
+
+export interface TagPatientInput {
+  disease_tag_id: number;
+  confidence?: TagConfidence;
+  notes?: string;
+}
+
+export interface CohortHospitalRow {
+  hospital_id: number;
+  hospital_name: string;
+  patient_count: number;
+  eligible: boolean;
+}
+
+export interface CohortBreakdown {
+  disease_tag_id: number;
+  disease_tag_slug: string;
+  disease_tag_display_name: string;
+  total_patients: number;
+  hospitals_with_data: number;
+  eligible_hospitals: number;
+  eligible_for_training: boolean;
+  min_patients_per_hospital: number;
+  by_hospital: CohortHospitalRow[];
+}
+
+/* ── Federated training jobs ─────────────────────────── */
+export type TrainingJobStatus =
+  | "pending"
+  | "running"
+  | "aggregating"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export type FLStrategy = "fedavg" | "fedprox";
+
+export interface TrainingJob {
+  id: number;
+  disease_tag_id: number;
+  triggered_by_user_id: number | null;
+  status: TrainingJobStatus;
+  strategy: FLStrategy;
+  num_rounds: number;
+  local_epochs: number;
+  learning_rate: number;
+  batch_size: number;
+  fedprox_mu: number | null;
+  dp_enabled: boolean;
+  dp_noise_multiplier: number | null;
+  min_clients: number;
+  min_patients_per_client: number;
+  auto_apply: boolean;
+  cohort_snapshot: Record<string, { raw: number; eligible: boolean }> | null;
+  metrics: TrainingJobMetrics | null;
+  model_version: string | null;
+  model_path: string | null;
+  error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  disease_tag_slug: string | null;
+  disease_tag_display_name: string | null;
+}
+
+export interface TrainingJobRoundClientMetrics {
+  train_loss: number | null;
+  val_loss: number | null;
+  val_accuracy: number | null;
+  val_f1_macro: number | null;
+  n: number;
+}
+
+export interface TrainingJobMetrics {
+  rounds: Array<{
+    round: number;
+    clients: Record<string, TrainingJobRoundClientMetrics>;
+    global: { loss: number; accuracy: number; f1_macro: number; n: number };
+  }>;
+  final?: { loss: number; accuracy: number; f1_macro: number; n: number };
+  num_clients?: number;
+  feature_dim?: number;
+}
+
+export interface TrainingJobCreateInput {
+  disease_tag_id: number;
+  strategy?: FLStrategy;
+  num_rounds?: number;
+  local_epochs?: number;
+  learning_rate?: number;
+  batch_size?: number;
+  fedprox_mu?: number;
+  dp_enabled?: boolean;
+  dp_noise_multiplier?: number;
+  min_clients?: number;
+  min_patients_per_client?: number;
+  auto_apply?: boolean;
+}
+
+export interface FLClientRound {
+  id: number;
+  training_job_id: number;
+  hospital_id: number;
+  round_num: number;
+  num_examples: number;
+  train_loss: number | null;
+  val_loss: number | null;
+  val_accuracy: number | null;
+  val_f1_macro: number | null;
+  dp_epsilon: number | null;
+  created_at: string;
+}
+
+export interface RiskFlag {
+  id: number;
+  patient_id: number;
+  flag_type: string;
+  severity: "low" | "medium" | "high" | "critical";
+  score: number | null;
+  description: string | null;
+  model_version: string | null;
+  is_active: boolean;
+  generated_at: string;
+}
+
+export interface TrainingJobApplyResult {
+  flags_written: number;
+  flags_deactivated: number;
+  by_severity: Record<string, number>;
+  model_version: string;
+}
+
 /* ── Feature Flags ───────────────────────────────── */
 export interface FeatureFlags {
   ai_triage: boolean;

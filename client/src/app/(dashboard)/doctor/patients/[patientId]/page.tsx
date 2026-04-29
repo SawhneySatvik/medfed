@@ -21,6 +21,8 @@ import { usePatientConsultations } from "@/lib/hooks/use-consultations";
 import { usePatientPrescriptions } from "@/lib/hooks/use-prescriptions";
 import { usePatientLabOrders } from "@/lib/hooks/use-labs";
 import { formatDate } from "@/lib/utils/format";
+import { TagManager } from "./_components/tag-manager";
+import { RiskFlagsCard } from "./_components/risk-flags-card";
 
 export default function DoctorPatientDetailPage() {
   const params = useParams();
@@ -128,6 +130,11 @@ export default function DoctorPatientDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <TagManager patientId={patientId} />
+        <RiskFlagsCard patientId={patientId} />
+      </div>
 
       {/* Tabs: Consultations, Prescriptions, Lab Results */}
       <Tabs defaultValue="consultations">

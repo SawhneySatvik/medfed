@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuthStore } from "@/lib/stores/auth-store";
+import { roleHomePath } from "@/lib/constants/navigation";
 
 interface TopbarProps {
   onMobileMenuToggle: () => void;
@@ -97,10 +98,12 @@ export function Topbar({ onMobileMenuToggle }: TopbarProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push(`/${role}/profile`)}>
-              <User className="mr-2 h-4 w-4" />
-              Profile
-            </DropdownMenuItem>
+            {role !== "super_admin" ? (
+              <DropdownMenuItem onClick={() => router.push(`${roleHomePath(role)}/profile`)}>
+                <User className="mr-2 h-4 w-4" />
+                Profile
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
               <LogOut className="mr-2 h-4 w-4" />

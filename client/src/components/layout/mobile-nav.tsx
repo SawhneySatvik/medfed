@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import { navigationByRole } from "@/lib/constants/navigation";
+import { navigationByRole, roleHomePath } from "@/lib/constants/navigation";
 
 interface MobileNavProps {
   open: boolean;
@@ -38,7 +38,7 @@ export function MobileNav({ open, onClose }: MobileNavProps) {
             {navItems.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href !== `/${role}` && pathname.startsWith(item.href));
+                (item.href !== roleHomePath(role) && pathname.startsWith(item.href));
               const Icon = item.icon;
 
               return (

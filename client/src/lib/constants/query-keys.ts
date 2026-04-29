@@ -64,6 +64,26 @@ export const queryKeys = {
     hospitals: (params: PaginationParams) => ["superadmin", "hospitals", params] as const,
     hospitalDetail: (id: number) => ["superadmin", "hospital", id] as const,
     dashboard: ["superadmin", "dashboard"] as const,
+    diseaseTags: (params: PaginationParams & { q?: string; category?: string; is_active?: boolean }) =>
+      ["superadmin", "disease-tags", params] as const,
+    diseaseTagDetail: (id: number) => ["superadmin", "disease-tag", id] as const,
+    cohort: (tagId: number) => ["superadmin", "cohort", tagId] as const,
+    trainingJobs: (params: PaginationParams & { status?: string; disease_tag_id?: number }) =>
+      ["superadmin", "training-jobs", params] as const,
+    trainingJob: (id: number) => ["superadmin", "training-job", id] as const,
+    trainingJobRounds: (id: number) =>
+      ["superadmin", "training-job", id, "rounds"] as const,
+  },
+  diseaseTags: {
+    picker: (params: { q?: string; category?: string }) =>
+      ["disease-tags", "picker", params] as const,
+  },
+  patientTags: {
+    byPatient: (patientId: number) => ["patients", patientId, "tags"] as const,
+  },
+  riskFlags: {
+    byPatient: (patientId: number) =>
+      ["patients", patientId, "risk-flags"] as const,
   },
   config: {
     features: ["config", "features"] as const,

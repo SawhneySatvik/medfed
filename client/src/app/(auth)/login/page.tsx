@@ -43,6 +43,10 @@ export default function LoginPage() {
         </p>
         <div className="grid gap-1 text-xs text-muted-foreground">
           <div className="flex justify-between">
+            <span>Super Admin:</span>
+            <code className="font-mono">superadmin@medflow.dev / superadmin123</code>
+          </div>
+          <div className="flex justify-between">
             <span>Admin:</span>
             <code className="font-mono">admin@medflow.dev / admin123</code>
           </div>

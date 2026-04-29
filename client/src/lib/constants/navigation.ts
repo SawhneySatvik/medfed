@@ -11,6 +11,9 @@ import {
   UserCog,
   BedDouble,
   Building2,
+  Tags,
+  PieChart,
+  Brain,
 } from "lucide-react";
 
 export interface NavItem {
@@ -19,10 +22,22 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+/** Resolve a role to its dashboard root path. The super_admin role's
+ *  underscore must collapse to a single token because the route is
+ *  `/superadmin`, not `/super_admin`. */
+export function roleHomePath(role: string | null | undefined): string {
+  if (!role) return "/login";
+  if (role === "super_admin") return "/superadmin";
+  return `/${role}`;
+}
+
 export const navigationByRole: Record<string, NavItem[]> = {
   super_admin: [
     { label: "Dashboard", href: "/superadmin", icon: LayoutDashboard },
     { label: "Hospitals", href: "/superadmin/hospitals", icon: Building2 },
+    { label: "Disease Tags", href: "/superadmin/disease-tags", icon: Tags },
+    { label: "Cohorts", href: "/superadmin/cohorts", icon: PieChart },
+    { label: "FL Training", href: "/superadmin/training-jobs", icon: Brain },
   ],
   patient: [
     { label: "Dashboard", href: "/patient", icon: LayoutDashboard },

@@ -14,7 +14,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useAuthStore } from "@/lib/stores/auth-store";
-import { navigationByRole } from "@/lib/constants/navigation";
+import { navigationByRole, roleHomePath } from "@/lib/constants/navigation";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -57,7 +57,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             {navItems.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href !== `/${role}` && pathname.startsWith(item.href));
+                (item.href !== roleHomePath(role) && pathname.startsWith(item.href));
               const Icon = item.icon;
 
               const link = (

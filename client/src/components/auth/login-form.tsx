@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { login, getMe } from "@/lib/api/auth";
 import { loginSchema, type LoginFormValues } from "@/lib/validations/auth";
+import { roleHomePath } from "@/lib/constants/navigation";
 
 export function LoginForm() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export function LoginForm() {
       useAuthStore.getState().setAuth(user, tokens.access_token, tokens.refresh_token || "");
 
       toast.success(`Welcome back, ${user.first_name}!`);
-      const redirectTo = from || `/${user.role}`;
+      const redirectTo = from || roleHomePath(user.role);
       router.push(redirectTo);
     } catch (err: unknown) {
       const msg =

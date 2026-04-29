@@ -1,6 +1,6 @@
 # MedFlow HMS — Client (Frontend)
 
-Next.js 14 frontend for the MedFlow Hospital Management System. Three role-based dashboards (Patient, Doctor, Admin) with a Clinical Premium design system.
+Next.js 14 frontend for the MedFlow Hospital Management System. Four role-based dashboards (Patient, Doctor, Admin, Super Admin) with a Clinical Premium design system. Phase 2 FL training UI built on top.
 
 ---
 
@@ -29,9 +29,12 @@ npm run dev
 
 | Email | Password | Role | Dashboard |
 |-------|----------|------|-----------|
-| `admin@medflow.dev` | `admin123` | Admin | `/admin` |
-| `doctor@medflow.dev` | `doctor123` | Doctor | `/doctor` |
-| `patient@medflow.dev` | `patient123` | Patient | `/patient` |
+| `superadmin@medflow.dev` | `superadmin123` | Super Admin | `/superadmin` |
+| `admin@medflow.dev` | `admin123` | Admin (Hospital 1) | `/admin` |
+| `doctor@medflow.dev` | `doctor123` | Doctor (Hospital 1) | `/doctor` |
+| `patient@medflow.dev` | `patient123` | Patient (Hospital 1) | `/patient` |
+| `admin2@medflow.dev` | `admin123` | Admin (Hospital 2) | `/admin` |
+| `admin3@medflow.dev` | `admin123` | Admin (Hospital 3) | `/admin` |
 
 ---
 
@@ -94,18 +97,29 @@ client/
 │   │       │   ├── consultation/
 │   │       │   │   └── [appointmentId]/ # SOAP workspace (most complex page)
 │   │       │   ├── patients/           # Search + list + detail view
-│   │       │   │   └── [patientId]/    # History tabs: consultations/Rx/labs
+│   │       │   │   └── [patientId]/    # History tabs + TagManager + RiskFlagsCard (Phase 2)
+│   │       │   │       └── _components/
+│   │       │   │           ├── tag-manager.tsx        # Disease tag picker + applied badges
+│   │       │   │           └── risk-flags-card.tsx    # FL risk flags with severity colour
 │   │       │   └── schedule/           # Weekly schedule grid
 │   │       │
-│   │       └── admin/                 # Admin role (8 pages)
-│   │           ├── page.tsx            # KPI dashboard (8 stat cards)
-│   │           ├── appointments/       # All appointments table
-│   │           ├── patients/           # Registry + register dialog
-│   │           ├── doctors/            # Doctor management
-│   │           ├── staff/              # Staff CRUD + add dialog
-│   │           ├── beds/               # Color-coded bed board + admit/discharge
-│   │           ├── billing/            # Invoices + payments + create
-│   │           └── labs/               # Status workflow + results upload
+│   │       ├── admin/                 # Admin role (8 pages)
+│   │       │   ├── page.tsx            # KPI dashboard (8 stat cards)
+│   │       │   ├── appointments/       # All appointments table
+│   │       │   ├── patients/           # Registry + register dialog
+│   │       │   ├── doctors/            # Doctor management
+│   │       │   ├── staff/              # Staff CRUD + add dialog
+│   │       │   ├── beds/               # Color-coded bed board + admit/discharge
+│   │       │   ├── billing/            # Invoices + payments + create
+│   │       │   └── labs/               # Status workflow + results upload
+│   │       │
+│   │       └── superadmin/            # Super Admin role (5 pages — Phase 2)
+│   │           ├── page.tsx            # Cross-hospital dashboard
+│   │           ├── hospitals/          # Hospital CRUD
+│   │           ├── disease-tags/       # FL vocabulary table + Create/Edit/Deactivate
+│   │           ├── cohorts/            # Tag selector + Recharts breakdown + "Train" launcher
+│   │           ├── training-jobs/      # Filterable jobs list
+│   │           │   └── [jobId]/        # Job detail: per-round chart + Apply Model + Cancel
 │   │
 │   ├── components/
 │   │   ├── ui/                        # shadcn/ui (auto-generated, 20+ components)
@@ -134,10 +148,16 @@ client/
 │   │   │   ├── consultations.ts       # Create + update SOAP + complete
 │   │   │   ├── prescriptions.ts       # Create + dispense + patient history
 │   │   │   ├── labs.ts                # Order + status + results + history
-│   │   │   ├── billing.ts            # Invoices + payments + history
-│   │   │   ├── beds.ts               # CRUD + admit/discharge/transfer
-│   │   │   ├── admin.ts              # Staff + KPI dashboard
-│   │   │   └── config.ts             # Feature flags
+│   │   │   ├── billing.ts             # Invoices + payments + history
+│   │   │   ├── beds.ts                # CRUD + admit/discharge/transfer
+│   │   │   ├── admin.ts               # Staff + KPI dashboard
+│   │   │   ├── superadmin.ts          # Hospitals + cross-hospital dashboard
+│   │   │   ├── disease-tags.ts        # Phase 2 vocabulary CRUD + picker
+│   │   │   ├── patient-tags.ts        # Phase 2 tag/untag patient
+│   │   │   ├── cohorts.ts             # Phase 2 cohort breakdown
+│   │   │   ├── training-jobs.ts       # Phase 2 list/create/cancel/apply
+│   │   │   ├── risk-flags.ts          # Phase 2 patient risk flag list
+│   │   │   └── config.ts              # Feature flags
 │   │   │
 │   │   ├── hooks/                     # React Query hooks (per domain)
 │   │   │   ├── use-appointments.ts    # useAppointments, useBookAppointment, useCancelAppointment
@@ -149,6 +169,12 @@ client/
 │   │   │   ├── use-billing.ts         # usePatientInvoices
 │   │   │   ├── use-admin.ts           # useDashboardKPIs, useStaff, useCreateStaff
 │   │   │   ├── use-beds.ts            # useBeds, useBedSummary, useAdmitPatient, useDischargePatient
+│   │   │   ├── use-superadmin.ts      # useHospitals, useSuperAdminDashboard, useCreateHospital
+│   │   │   ├── use-disease-tags.ts    # Phase 2 — vocabulary CRUD + picker
+│   │   │   ├── use-patient-tags.ts    # Phase 2 — tag/untag patient
+│   │   │   ├── use-cohort.ts          # Phase 2 — cohort breakdown
+│   │   │   ├── use-training-jobs.ts   # Phase 2 — smart polling on active jobs (2-3s; off on terminal)
+│   │   │   ├── use-risk-flags.ts      # Phase 2 — patient risk flag list
 │   │   │   └── use-feature-flags.ts   # useFeatureFlags
 │   │   │
 │   │   ├── stores/
@@ -246,6 +272,27 @@ The most complex page. Two-column layout:
 - Color-coded bed grid: green=available, red=occupied, gray=maintenance, yellow=reserved
 - Admit/discharge dialogs with patient + doctor selection
 
+### Super Admin Cohorts (`/superadmin/cohorts`) — Phase 2
+- Tag selector dropdown sourced from active disease vocabulary
+- 4 KPI cards: total tagged patients, hospitals with data, eligible hospitals, FL training eligibility
+- Recharts bar chart of patients-per-hospital with green/grey bars by eligibility threshold
+- "Train federated model" button (disabled below threshold) opens launcher dialog with
+  strategy (FedAvg/FedProx), rounds, local epochs, learning rate, batch size, auto-apply, **DP toggle + noise multiplier**
+- On submit: 202 from API, immediate redirect to job detail page
+
+### FL Training Job Detail (`/superadmin/training-jobs/[jobId]`) — Phase 2
+- KPI strip: strategy/lr/batch, status badge + #rounds, final accuracy + loss, model version + path
+- **Recharts line chart** of validation loss per round per hospital + global line (smart-polled at 2s while active)
+- Cohort snapshot card: per-hospital row counts and eligibility at trigger time
+- Cancel button (active jobs), **Apply Model** button (completed jobs without auto-apply)
+- Error card surfaces `error_message` for failed jobs
+
+### Doctor Patient Detail (`/doctor/patients/[id]`) — extended in Phase 2
+- Side-by-side `TagManager` + `RiskFlagsCard` cards above the existing tabs
+- TagManager: search input, shadcn Select picker (filtered by typed query), confidence radio + notes
+- RiskFlagsCard: severity-coloured rows (low=emerald, medium=amber, high=orange, critical=red),
+  score (model confidence), description, model_version + relative timestamp
+
 ---
 
 ## React Query Patterns
@@ -293,7 +340,7 @@ npm start                # Serve production build
 npm run lint             # ESLint check
 ```
 
-**Build output**: 22 static pages + 2 dynamic (`[appointmentId]`, `[patientId]`)
+**Build output**: 28 static pages + 3 dynamic (`[appointmentId]`, `[patientId]`, `[jobId]`)
 
 ---
 
@@ -307,7 +354,7 @@ npm run lint             # ESLint check
 
 ---
 
-## Route Map (24 routes)
+## Route Map (31 routes)
 
 | Route | Role | Description |
 |-------|------|-------------|
@@ -315,6 +362,7 @@ npm run lint             # ESLint check
 | `/register` | Public | Registration with role selection |
 | `/patient` | Patient | Dashboard: stats + appointments |
 | `/patient/appointments` | Patient | List + book + cancel |
+| `/patient/doctors` | Patient | Find doctors |
 | `/patient/prescriptions` | Patient | Drug lists with status |
 | `/patient/labs` | Patient | Test results + critical flags |
 | `/patient/billing` | Patient | Invoice table |
@@ -323,7 +371,8 @@ npm run lint             # ESLint check
 | `/doctor/appointments` | Doctor | Full list + status transitions |
 | `/doctor/consultation/[id]` | Doctor | SOAP workspace |
 | `/doctor/patients` | Doctor | Search + patient table |
-| `/doctor/patients/[id]` | Doctor | History: consultations/Rx/labs |
+| `/doctor/patients/[id]` | Doctor | History tabs + **TagManager** + **RiskFlagsCard** |
+| `/doctor/profile` | Doctor | Profile |
 | `/doctor/schedule` | Doctor | Weekly schedule grid |
 | `/admin` | Admin | KPI dashboard (8 metrics) |
 | `/admin/appointments` | Admin | All appointments table |
@@ -333,3 +382,9 @@ npm run lint             # ESLint check
 | `/admin/beds` | Admin | Bed board + admit/discharge |
 | `/admin/billing` | Admin | Invoices + payments |
 | `/admin/labs` | Admin | Lab workflow + results |
+| `/superadmin` | Super Admin | Cross-hospital dashboard |
+| `/superadmin/hospitals` | Super Admin | Hospital CRUD |
+| `/superadmin/disease-tags` | Super Admin | **Phase 2** — vocabulary table + Create/Edit/Deactivate |
+| `/superadmin/cohorts` | Super Admin | **Phase 2** — tag selector + Recharts breakdown + Train launcher |
+| `/superadmin/training-jobs` | Super Admin | **Phase 2** — filterable jobs list with status badges |
+| `/superadmin/training-jobs/[jobId]` | Super Admin | **Phase 2** — Recharts loss-per-round chart + Apply Model + Cancel |
