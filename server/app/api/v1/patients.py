@@ -12,7 +12,13 @@ from app.schemas.patient import (
     PatientSearchSchema,
     PatientUpdateSchema,
 )
-from app.services import patient_service
+from app.schemas.patient_tag import (
+    PatientTagListSchema,
+    PatientTagSchema,
+    TagPatientSchema,
+)
+from app.schemas.risk_flag import RiskFlagListSchema
+from app.services import patient_service, patient_tag_service, risk_flag_service
 
 blp = Blueprint("patients", __name__, description="Patient management")
 
@@ -68,3 +74,41 @@ class PatientDetail(MethodView):
     def put(self, data, patient_id):
         """Update patient info."""
         return patient_service.update_patient(patient_id, data, g.hospital_id)
+
+
+@blp.route("/<int:patient_id>/tags")
+class PatientTagsList(MethodView):
+    @role_required("admin", "doctor")
+    @blp.response(200, PatientTagListSchema)
+    def get(self, patient_id):
+        """List active disease tags on a patient."""
+        return patient_tag_service.list_patient_tags(patient_id, g.hospital_id)
+
+    @role_required("admin", "doctor")
+    @blp.arguments(TagPatientSchema)
+    @blp.response(201, PatientTagSchema)
+    def post(self, data, patient_id):
+        """Apply a disease tag to a patient."""
+        return patient_tag_service.tag_patient(
+            patient_id, data, g.hospital_id, g.current_user_id
+        )
+
+
+@blp.route("/<int:patient_id>/tags/<int:patient_tag_id>")
+class PatientTagDetail(MethodView):
+    @role_required("admin", "doctor")
+    @blp.response(200, PatientTagSchema)
+    def delete(self, patient_id, patient_tag_id):
+        """Soft-remove a disease tag from a patient."""
+        return patient_tag_service.untag_patient(
+            patient_id, patient_tag_id, g.hospital_id
+        )
+
+
+@blp.route("/<int:patient_id>/risk-flags")
+class PatientRiskFlags(MethodView):
+    @role_required("admin", "doctor")
+    @blp.response(200, RiskFlagListSchema)
+    def get(self, patient_id):
+        """Active FL-generated risk flags on a patient."""
+        return {"items": risk_flag_service.list_for_patient(patient_id, g.hospital_id)}

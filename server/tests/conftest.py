@@ -36,10 +36,11 @@ def _seed_test_data():
     db.session.add(hospital)
     db.session.flush()
 
-    for email, password, first_name, role in [
-        ("admin@test.dev", "admin123", "Admin", "admin"),
-        ("doctor@test.dev", "doctor123", "Doctor", "doctor"),
-        ("patient@test.dev", "patient123", "Patient", "patient"),
+    for email, password, first_name, role, hospital_id in [
+        ("admin@test.dev", "admin123", "Admin", "admin", 1),
+        ("doctor@test.dev", "doctor123", "Doctor", "doctor", 1),
+        ("patient@test.dev", "patient123", "Patient", "patient", 1),
+        ("super@test.dev", "super123", "Super", "super_admin", None),
     ]:
         user = User(
             email=email,
@@ -47,7 +48,7 @@ def _seed_test_data():
             first_name=first_name,
             last_name="Test",
             role=role,
-            hospital_id=1,
+            hospital_id=hospital_id,
         )
         db.session.add(user)
 
@@ -78,6 +79,12 @@ def doctor_headers(client):
 @pytest.fixture
 def patient_headers(client):
     token = _login(client, "patient@test.dev", "patient123")
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def super_admin_headers(client):
+    token = _login(client, "super@test.dev", "super123")
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -121,6 +128,26 @@ def patient_record(app):
             first_name="Test", last_name="Patient",
             user_id=3, gender="male", blood_group="O+",
             allergies=["Penicillin"],
+        )
+        db.session.add(patient)
+        db.session.commit()
+        return patient.id
+
+
+@pytest.fixture
+def other_hospital_patient(app):
+    """Create a Hospital 2 + a patient there. Returns the patient id.
+
+    Used for cross-tenant scope tests — Hospital 1 callers must not be able
+    to see/touch this patient.
+    """
+    with app.app_context():
+        hospital2 = Hospital(id=2, name="Other Hospital", license_number="TEST-002")
+        db.session.add(hospital2)
+        db.session.flush()
+        patient = Patient(
+            hospital_id=2, uhid="MF-0002-0001",
+            first_name="Other", last_name="Tenant",
         )
         db.session.add(patient)
         db.session.commit()

@@ -95,3 +95,22 @@ class RiskSeverity(str, enum.Enum):
     MEDIUM = "medium"
     HIGH = "high"
     CRITICAL = "critical"
+
+
+class TagConfidence(str, enum.Enum):
+    SUSPECTED = "suspected"
+    CONFIRMED = "confirmed"
+
+
+class TrainingJobStatus(str, enum.Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    AGGREGATING = "aggregating"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class FLStrategy(str, enum.Enum):
+    FEDAVG = "fedavg"
+    FEDPROX = "fedprox"

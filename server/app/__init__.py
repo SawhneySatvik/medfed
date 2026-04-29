@@ -70,3 +70,40 @@ def _register_cli(flask_app):
         from scripts.seed import run_seed
 
         run_seed()
+
+    @flask_app.cli.command("reset-fl")
+    def reset_fl_command():
+        """Wipe FL state (training jobs + rounds + risk flags + model files).
+
+        Useful between demo runs. Leaves disease_tags + patient_tags + the
+        synthetic payloads on patients intact — those are the *inputs* to
+        the FL pipeline, not its outputs.
+        """
+        from pathlib import Path
+
+        from app.models.fl_client_round import FLClientRound
+        from app.models.risk_flag import RiskFlag
+        from app.models.training_job import TrainingJob
+
+        n_rounds = FLClientRound.query.delete()
+        n_jobs = TrainingJob.query.delete()
+        n_flags = RiskFlag.query.delete()
+        db.session.commit()
+
+        model_dir = Path(flask_app.instance_path) / "fl_models"
+        n_files = 0
+        if model_dir.exists():
+            for path in model_dir.glob("*.pt"):
+                path.unlink()
+                n_files += 1
+        # Older runs wrote into ./instance/fl_models (relative to cwd).
+        legacy = Path("instance") / "fl_models"
+        if legacy.exists() and legacy.resolve() != model_dir.resolve():
+            for path in legacy.glob("*.pt"):
+                path.unlink()
+                n_files += 1
+
+        print(
+            f"Reset FL: {n_jobs} jobs, {n_rounds} round rows, "
+            f"{n_flags} risk flags, {n_files} model files removed."
+        )

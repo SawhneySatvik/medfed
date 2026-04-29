@@ -34,6 +34,12 @@ class Patient(db.Model, TenantMixin, TimestampMixin):
     appointments = db.relationship("Appointment", back_populates="patient", lazy="dynamic")
     admissions = db.relationship("Admission", back_populates="patient", lazy="dynamic")
     risk_flags = db.relationship("RiskFlag", back_populates="patient", lazy="dynamic")
+    tags = db.relationship(
+        "PatientTag",
+        back_populates="patient",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         sa.UniqueConstraint("hospital_id", "uhid", name="uq_patient_uhid_per_hospital"),

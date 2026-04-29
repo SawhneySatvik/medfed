@@ -21,10 +21,12 @@ def run_seed():
     from app.models.appointment import Appointment
     from app.models.bed import Bed
     from app.models.consultation import Consultation
+    from app.models.disease_tag import DiseaseTag
     from app.models.doctor import Doctor, DoctorSchedule
     from app.models.hospital import Hospital
     from app.models.invoice import Invoice
     from app.models.patient import Patient
+    from app.models.patient_tag import PatientTag
     from app.models.prescription import Prescription, PrescriptionItem
     from app.models.user import User
 
@@ -371,6 +373,147 @@ def run_seed():
             print(f"  Created {h_data['name']} with admin/doctor/patient/beds")
         else:
             print(f"  {h_data['name']} already exists")
+
+    # ── Disease tag vocabulary (Phase 2 FL) ──────────────────
+    default_tags = [
+        ("diabetes_t2", "Type 2 Diabetes", "metabolic", "E11"),
+        ("diabetes_t1", "Type 1 Diabetes", "metabolic", "E10"),
+        ("hypertension", "Hypertension", "cardio", "I10"),
+        ("ihd", "Ischemic Heart Disease", "cardio", "I25"),
+        ("mi_history", "Prior Myocardial Infarction", "cardio", "I25.2"),
+        ("stroke_history", "Prior Stroke", "neuro", "I69"),
+        ("copd", "Chronic Obstructive Pulmonary Disease", "respiratory", "J44"),
+        ("asthma", "Asthma", "respiratory", "J45"),
+        ("ckd", "Chronic Kidney Disease", "renal", "N18"),
+        ("obesity", "Obesity", "metabolic", "E66"),
+    ]
+    sa_user = User.query.filter_by(email="superadmin@medflow.dev").first()
+    sa_id = sa_user.id if sa_user else None
+    tags_created = 0
+    for slug, display_name, category, icd in default_tags:
+        if not DiseaseTag.query.filter_by(slug=slug).first():
+            db.session.add(
+                DiseaseTag(
+                    slug=slug,
+                    display_name=display_name,
+                    category=category,
+                    icd10_hint=icd,
+                    created_by_user_id=sa_id,
+                )
+            )
+            tags_created += 1
+    if tags_created:
+        db.session.commit()
+        print(f"  Created {tags_created} disease tags")
+    else:
+        print("  Disease tag vocabulary already seeded")
+
+    # ── Demo cohorts (Phase 2B) ──────────────────────────────
+    # Spread tagged patients across the 3 seed hospitals so the cohort page
+    # has meaningful bars on first run. Only fires when no patient_tags
+    # exist yet — re-running is a no-op.
+    from app.fl.synthetic import bootstrap_for_patient_tag
+
+    if PatientTag.query.count() == 0:
+        cohort_tags = {
+            slug: DiseaseTag.query.filter_by(slug=slug).first()
+            for slug in ("diabetes_t2", "hypertension", "copd", "asthma", "ckd")
+        }
+        # tag_slug -> per-hospital target counts (chosen so diabetes_t2 and
+        # hypertension cross the eligibility threshold of 5/hospital, while
+        # copd has uneven coverage and ckd stays below threshold somewhere).
+        cohort_plan = {
+            "diabetes_t2": {1: 8, 2: 7, 3: 6},
+            "hypertension": {1: 6, 2: 5, 3: 5},
+            "copd": {1: 5, 2: 6, 3: 2},
+            "asthma": {1: 4, 2: 5, 3: 4},
+            "ckd": {1: 5, 2: 3, 3: 2},
+        }
+
+        first_names = ["Asha", "Karan", "Ravi", "Pooja", "Vikram", "Sara", "Rohit", "Maya", "Arun", "Neha"]
+        last_names = ["Patel", "Sharma", "Singh", "Khan", "Reddy", "Bose", "Joshi", "Iyer", "Nair", "Pillai"]
+
+        cohort_patients_created = 0
+        cohort_tags_applied = 0
+
+        for slug, by_h in cohort_plan.items():
+            tag = cohort_tags.get(slug)
+            if tag is None:
+                continue
+            for hid, target in by_h.items():
+                # Look up the hospital's doctor for the audit trail.
+                hospital_doc = (
+                    Doctor.query.filter_by(hospital_id=hid).first()
+                )
+                next_seq_row = (
+                    Patient.query.filter_by(hospital_id=hid)
+                    .order_by(Patient.id.desc())
+                    .first()
+                )
+                next_seq = 1
+                if next_seq_row and next_seq_row.uhid.startswith("MF-"):
+                    try:
+                        next_seq = int(next_seq_row.uhid.split("-")[-1]) + 1
+                    except ValueError:
+                        next_seq = 1
+
+                for i in range(target):
+                    fn = first_names[(hid * 3 + i) % len(first_names)]
+                    ln = last_names[(hid * 5 + i) % len(last_names)]
+                    patient = Patient(
+                        hospital_id=hid,
+                        uhid=f"MF-{hid:04d}-{next_seq + i:04d}",
+                        first_name=fn,
+                        last_name=ln,
+                        date_of_birth=date(1970 + (i % 30), 1 + (i % 12), 1 + (i % 28)),
+                        gender="male" if i % 2 == 0 else "female",
+                    )
+                    db.session.add(patient)
+                    db.session.flush()
+                    db.session.add(
+                        PatientTag(
+                            patient_id=patient.id,
+                            disease_tag_id=tag.id,
+                            hospital_id=hid,
+                            tagged_by_doctor_id=hospital_doc.id if hospital_doc else None,
+                            confidence="confirmed",
+                        )
+                    )
+                    cohort_patients_created += 1
+                    cohort_tags_applied += 1
+
+        db.session.commit()
+        print(
+            f"  Created {cohort_patients_created} demo patients across 3 hospitals "
+            f"with {cohort_tags_applied} tag applications"
+        )
+    else:
+        print("  Cohort demo data already present")
+
+    # ── Synthetic FL features (Phase 2C) ─────────────────────
+    # Walk every active patient_tag and ensure a deterministic synthetic
+    # payload exists on the patient — used by the FL trainer in 2D.
+    rows = (
+        db.session.query(PatientTag, DiseaseTag, Patient)
+        .join(DiseaseTag, PatientTag.disease_tag_id == DiseaseTag.id)
+        .join(Patient, PatientTag.patient_id == Patient.id)
+        .filter(PatientTag.is_active.is_(True))
+        .all()
+    )
+    bootstrapped = 0
+    skipped = 0
+    for _pt, tag, patient in rows:
+        existing = (patient.medical_history or {}).get("fl_synthetic", {})
+        if isinstance(existing, dict) and tag.slug in existing:
+            skipped += 1
+            continue
+        bootstrap_for_patient_tag(patient, tag)
+        bootstrapped += 1
+    if bootstrapped:
+        db.session.commit()
+        print(f"  Generated synthetic FL features for {bootstrapped} patient_tag rows")
+    else:
+        print(f"  Synthetic FL features already present ({skipped} rows)")
 
     print("\nSeed complete. Ready for demo!")
     print("  Login: superadmin@medflow.dev / superadmin123  (Super Admin)")

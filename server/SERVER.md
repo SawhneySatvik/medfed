@@ -35,9 +35,12 @@ flask run --port 8000
 
 | Email | Password | Role |
 |-------|----------|------|
-| `admin@medflow.dev` | `admin123` | Admin |
-| `doctor@medflow.dev` | `doctor123` | Doctor |
-| `patient@medflow.dev` | `patient123` | Patient |
+| `superadmin@medflow.dev` | `superadmin123` | Super Admin (cross-tenant FL) |
+| `admin@medflow.dev` | `admin123` | Hospital 1 Admin |
+| `doctor@medflow.dev` | `doctor123` | Hospital 1 Doctor |
+| `patient@medflow.dev` | `patient123` | Hospital 1 Patient |
+| `admin2@medflow.dev` | `admin123` | Hospital 2 Admin |
+| `admin3@medflow.dev` | `admin123` | Hospital 3 Admin |
 
 ---
 
@@ -56,6 +59,9 @@ flask run --port 8000
 | Database (prod) | PostgreSQL (Cloud SQL) |
 | CORS | flask-cors |
 | Production server | gunicorn |
+| **FL — model** | PyTorch 2.x (CPU; no GPU dependency) |
+| **FL — coordinator** | In-process threading + FedAvg/FedProx (no Ray, no Flower runtime) |
+| **FL — numerics** | numpy 1.26.x (pinned `<2` for torch C-extension compat), scikit-learn |
 
 ---
 
@@ -73,11 +79,11 @@ server/
 │   ├── config.py               # DevConfig / TestConfig / ProdConfig + feature flags
 │   ├── extensions.py           # db, migrate, jwt, bcrypt, ma, cors, api instances
 │   │
-│   ├── models/                 # SQLAlchemy ORM models (14 tables)
+│   ├── models/                 # SQLAlchemy ORM models (18 tables)
 │   │   ├── base.py             # TimestampMixin, TenantMixin, AuditMixin
 │   │   ├── enums.py            # All enum classes (str enums for SQLite compat)
 │   │   ├── hospital.py         # Multi-tenancy anchor
-│   │   ├── user.py             # Auth + RBAC (patient/doctor/admin)
+│   │   ├── user.py             # Auth + RBAC (patient/doctor/admin/super_admin)
 │   │   ├── patient.py          # UHID, medical history, allergies
 │   │   ├── doctor.py           # Doctor + DoctorSchedule (availability windows)
 │   │   ├── appointment.py      # Slot-based booking with double-booking prevention
@@ -87,12 +93,18 @@ server/
 │   │   ├── invoice.py          # Billing with line items, partial payments
 │   │   ├── bed.py              # Ward/bed management
 │   │   ├── admission.py        # IPD admit/discharge/transfer
-│   │   └── risk_flag.py        # FL-generated risk flags (Phase 2)
+│   │   ├── risk_flag.py        # FL-generated risk flags (severity, score, model_version)
+│   │   ├── disease_tag.py      # Phase 2: global disease vocabulary (super_admin owned)
+│   │   ├── patient_tag.py      # Phase 2: tenant-scoped m2m, soft-delete with audit
+│   │   ├── training_job.py     # Phase 2: one row per FL run; cohort_snapshot + metrics JSON
+│   │   └── fl_client_round.py  # Phase 2: per-round per-client telemetry (drives chart)
 │   │
 │   ├── schemas/                # Marshmallow request/response schemas
 │   │   ├── auth.py, patient.py, doctor.py, appointment.py,
 │   │   │   consultation.py, prescription.py, lab_order.py,
-│   │   │   invoice.py, bed.py, common.py
+│   │   │   invoice.py, bed.py, common.py, superadmin.py,
+│   │   │   disease_tag.py, patient_tag.py, cohort.py,
+│   │   │   training_job.py, risk_flag.py
 │   │
 │   ├── services/               # Business logic layer
 │   │   ├── auth_service.py     # Register, authenticate, generate tokens
@@ -103,13 +115,29 @@ server/
 │   │   ├── prescription_service.py # Create with items, dispense
 │   │   ├── lab_service.py      # Order, status workflow, results
 │   │   ├── billing_service.py  # Invoice generation, payment recording
-│   │   └── bed_service.py      # Admit, discharge, transfer, summary
+│   │   ├── bed_service.py      # Admit, discharge, transfer, summary
+│   │   ├── superadmin_service.py     # Hospital CRUD + cross-hospital stats
+│   │   ├── disease_tag_service.py    # Phase 2: vocabulary CRUD + cohort counts
+│   │   ├── patient_tag_service.py    # Phase 2: tag/untag, hospital-scoped, dedup
+│   │   ├── cohort_service.py         # Phase 2: per-tag breakdown + eligibility
+│   │   ├── training_job_service.py   # Phase 2: create/start (threaded)/cancel/apply
+│   │   └── risk_flag_service.py      # Phase 2: read-side, hospital-scoped
+│   │
+│   ├── fl/                     # Phase 2: federated learning package
+│   │   ├── synthetic.py        # Deterministic per-(patient,tag) synthetic vitals
+│   │   ├── features.py         # 16-dim FEATURE_NAMES, extract_features()
+│   │   ├── partitions.py       # build_partitions() — stratified per-hospital splits
+│   │   ├── model.py            # SeverityMLP (16→128→64→4) with normalisation buffers
+│   │   ├── client.py           # LocalClient (NumPyClient-compatible) + DP noise
+│   │   ├── strategy.py         # FedAvg + FedProx (shared weighted-mean)
+│   │   ├── runner.py           # Orchestrator: cohort → rounds → save model → optional auto-apply
+│   │   └── inference.py        # apply_model(): softmax → severity → RiskFlag rows
 │   │
 │   ├── api/v1/                 # Route handlers (thin, delegate to services)
 │   │   ├── health.py           # GET /api/v1/health
 │   │   ├── config_routes.py    # GET /api/v1/config/features
 │   │   ├── auth.py             # Login, register, /me, refresh
-│   │   ├── patients.py         # Patient CRUD + search
+│   │   ├── patients.py         # Patient CRUD + tags + risk-flags
 │   │   ├── doctors.py          # Doctor profiles + slot engine
 │   │   ├── appointments.py     # Booking + status management
 │   │   ├── consultations.py    # SOAP notes
@@ -117,7 +145,9 @@ server/
 │   │   ├── labs.py             # Lab order workflow
 │   │   ├── billing.py          # Invoice + payment
 │   │   ├── beds.py             # Bed board + IPD operations
-│   │   └── admin.py            # Staff CRUD + KPI dashboard
+│   │   ├── admin.py            # Staff CRUD + KPI dashboard
+│   │   ├── superadmin.py       # Hospital CRUD + cross-hospital dashboard
+│   │   └── superadmin_fl.py    # Phase 2: disease-tag CRUD + cohort + training jobs
 │   │
 │   ├── middleware/
 │   │   ├── auth.py             # role_required() + inject_user_context() decorators
@@ -129,13 +159,17 @@ server/
 │       └── slot_engine.py      # Virtual appointment slot computation
 │
 ├── scripts/
-│   └── seed.py                 # Idempotent seed data (hospital, users, demo data)
+│   ├── seed.py                 # Idempotent demo data (3 hospitals, 73 tagged patients, synthetic features)
+│   └── smoke_fl.py             # End-to-end FL flow over HTTP (login → train → apply → verify)
 │
 ├── migrations/                 # Flask-Migrate / Alembic
-│   └── versions/               # Migration files
+│   └── versions/               # Migration files (5 revisions through Phase 2)
 │
-└── tests/                      # Integration test suite (67 tests)
-    ├── conftest.py             # Fixtures: app, client, auth headers, shared data
+├── instance/
+│   └── fl_models/              # Persisted PyTorch state for completed jobs (gitignored)
+│
+└── tests/                      # Integration test suite (120 tests)
+    ├── conftest.py             # Fixtures: app, client, auth headers (incl. super_admin), shared data
     ├── test_auth.py            # 7 tests
     ├── test_patients.py        # 5 tests
     ├── test_appointments.py    # 8 tests
@@ -144,12 +178,22 @@ server/
     ├── test_labs.py            # 8 tests
     ├── test_billing.py         # 8 tests
     ├── test_beds.py            # 9 tests
-    └── test_admin.py           # 8 tests
+    ├── test_admin.py           # 8 tests
+    ├── test_disease_tags.py    # 11 tests (Phase 2A — vocabulary, picker, tag/untag, cross-hospital 404)
+    ├── test_cohorts.py         # 4 tests (Phase 2B — breakdown, empty, 404, RBAC)
+    └── test_fl/                # Phase 2C–2F
+        ├── test_synthetic.py   # 10 tests (determinism, label distribution, persistence)
+        ├── test_features.py    # 8 tests (shape, dtype, real overrides synthetic)
+        ├── test_model.py       # 5 tests (forward, parameter exchange, FedAvg averaging)
+        ├── test_partitions.py  # 3 tests (threshold filter, stratification, missing labels)
+        ├── test_runner.py      # 3 tests (full job, fails on insufficient clients, FedProx path)
+        ├── test_inference.py   # 5 tests (write, idempotency, refuse uncompleted, auto-apply, DP)
+        └── test_lifecycle.py   # 5 tests (duplicate-active, cancel paths, auto-apply failure)
 ```
 
 ---
 
-## API Endpoints (~50 total)
+## API Endpoints (~65 total)
 
 ### Public
 
@@ -259,11 +303,58 @@ server/
 | PUT | `/api/v1/admin/staff/<id>` | Update/deactivate staff |
 | GET | `/api/v1/admin/dashboard` | KPI dashboard |
 
+### Super Admin (cross-tenant)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/superadmin/hospitals` | List hospitals (paginated, with stats) |
+| POST | `/api/v1/superadmin/hospitals` | Create hospital |
+| GET | `/api/v1/superadmin/hospitals/<id>` | Hospital detail |
+| PUT | `/api/v1/superadmin/hospitals/<id>` | Update hospital |
+| GET | `/api/v1/superadmin/dashboard` | Cross-hospital KPIs |
+
+### Disease Tag Vocabulary (Phase 2 — super_admin)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/superadmin/disease-tags` | List vocabulary (paginated, filterable) |
+| POST | `/api/v1/superadmin/disease-tags` | Create new tag |
+| GET | `/api/v1/superadmin/disease-tags/<id>` | Tag detail |
+| PUT | `/api/v1/superadmin/disease-tags/<id>` | Update tag |
+| DELETE | `/api/v1/superadmin/disease-tags/<id>` | Soft-delete (sets `is_active=false`) |
+| GET | `/api/v1/superadmin/disease-tags/<id>/cohort` | Per-hospital breakdown + eligibility |
+
+### Disease Tag Picker (Phase 2 — any authenticated)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/disease-tags/` | Active tags only (for doctor picker autocomplete) |
+
+### Patient Tags + Risk Flags (Phase 2 — admin/doctor, tenant-scoped)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/patients/<id>/tags` | Active disease tags on patient |
+| POST | `/api/v1/patients/<id>/tags` | Apply a tag (confidence + notes) |
+| DELETE | `/api/v1/patients/<id>/tags/<patient_tag_id>` | Soft-remove tag |
+| GET | `/api/v1/patients/<id>/risk-flags` | Active FL-generated risk flags |
+
+### FL Training Jobs (Phase 2 — super_admin)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/superadmin/training-jobs` | List jobs (filter by status, tag) |
+| POST | `/api/v1/superadmin/training-jobs` | **HTTP 202** — create + start in worker thread |
+| GET | `/api/v1/superadmin/training-jobs/<id>` | Job detail with metrics + cohort_snapshot |
+| GET | `/api/v1/superadmin/training-jobs/<id>/rounds` | Per-round per-client telemetry |
+| POST | `/api/v1/superadmin/training-jobs/<id>/cancel` | Signal worker to stop after current round |
+| POST | `/api/v1/superadmin/training-jobs/<id>/apply` | Score cohort + write RiskFlag rows |
+
 ---
 
 ## Database Schema
 
-14 tables with multi-tenancy (`hospital_id` on every tenant-scoped table):
+18 tables with multi-tenancy (`hospital_id` on every tenant-scoped table):
 
 ```
 hospitals ─┬─ users ─┬─ patients ─┬─ appointments ─── consultations ─┬─ prescriptions
@@ -271,10 +362,22 @@ hospitals ─┬─ users ─┬─ patients ─┬─ appointments ─── co
            │         ├─ doctors ──┤                                   │
            │         │            ├─ admissions                       └─ prescription_items
            │         │            ├─ risk_flags
-           │         │            └─ invoices
-           │         └─ doctor_schedules
-           └─ beds
+           │         │            ├─ invoices
+           │         │            └─ patient_tags ── disease_tags    (Phase 2)
+           │         └─ doctor_schedules                              ↑
+           └─ beds                                                    │
+                                                                training_jobs ── fl_client_rounds
 ```
+
+**Phase 2 additions** (4 new tables, `disease_tags` + `training_jobs` are
+global / no `hospital_id`):
+
+| Table | Purpose |
+|-------|---------|
+| `disease_tags` | Global vocabulary owned by super_admin (`slug`, `display_name`, `category`, `icd10_hint`, `is_active`) |
+| `patient_tags` | Tenant-scoped m2m, soft-delete with audit (`tagged_by_doctor_id`, `confidence`, `removed_at`) |
+| `training_jobs` | One row per FL run (`status`, `strategy`, `metrics` JSON, `cohort_snapshot`, `model_path`, DP fields) |
+| `fl_client_rounds` | Per-round per-client telemetry (`train_loss`, `val_loss`, `val_accuracy`, `dp_epsilon`) |
 
 ---
 
@@ -300,10 +403,21 @@ def get(self):
 
 ```bash
 source .venv/bin/activate
-python -m pytest tests/ -v
+python -m pytest -q
 
-# 67 tests across 9 files, all passing
+# 120 tests across 12 files, all passing
 # Uses in-memory SQLite — no external dependencies
+# torch + numpy import once; FL runner executes in <2s on tiny synthetic data
+```
+
+### FL CLI Helpers
+
+```bash
+# Reset FL state between demo runs (training_jobs + rounds + risk_flags + model files)
+flask reset-fl
+
+# Run the full FL flow over HTTP against a live server (login → train → apply → verify)
+python scripts/smoke_fl.py hypertension
 ```
 
 ---
@@ -328,6 +442,10 @@ See `.env.example` for the full list. Key variables:
 - **Multi-tenancy**: Every query filters by `hospital_id` from JWT claims. PostgreSQL RLS ready for Phase 4.
 - **Slot engine**: Virtual slot generation from `DoctorSchedule` windows — never materialized in DB. Adding/removing schedule windows takes effect immediately.
 - **UHID format**: `MF-{hospital_id:04d}-{sequence:04d}` with DB unique constraint as safety net.
-- **JSON fields**: `allergies`, `medical_history`, `vitals`, `icd10_codes`, `line_items`, `result` use SQLAlchemy JSON type (TEXT on SQLite, JSONB on PostgreSQL).
+- **JSON fields**: `allergies`, `medical_history`, `vitals`, `icd10_codes`, `line_items`, `result`, `cohort_snapshot`, `metrics` use SQLAlchemy JSON type (TEXT on SQLite, JSONB on PostgreSQL).
 - **Float for money**: Acceptable for Phase 1. Migrate to `Numeric(10,2)` for production PostgreSQL.
 - **Service layer**: All business logic in `services/`. Route handlers are thin — validate request, call service, return response.
+- **FL framework choice (Phase 2)**: Implemented FedAvg/FedProx in-process with PyTorch instead of `flwr[simulation]`. Reasons: Ray (~600MB) is heavy on macOS Python 3.9, threading model for Flask integration is simpler, single-machine simulation doesn't need Flower's distributed protocol. The `LocalClient` interface mirrors Flower's `NumPyClient` so a real Flower swap is mechanical if needed.
+- **Synthetic FL features**: Real consultation data is sparse, so `app/fl/synthetic.py` generates a deterministic per-(patient, tag) clinical payload (vitals + labs + demographics + label) seeded by SHA-1(`patient_id:tag_id`). Persisted to `Patient.medical_history["fl_synthetic"][slug]`. Repeated seed runs produce identical vectors — important for the FYP convergence story.
+- **DP approach (Phase 2)**: Client-level Gaussian noise on **weight deltas** (clip L2 to 1.0, add `N(0, σ²)` where `σ = noise_multiplier × clip`) — appropriate for cross-silo FL where each "client" is a hospital, not a person. Lighter than Opacus' per-sample-gradient DP. The `dp_epsilon_proxy` shown in the UI is a rough heuristic; the FYP report should swap in Opacus' RDP accountant for the final ε numbers.
+- **Async training**: Daemon `threading.Thread` + module-level `_ACTIVE` registry per `training_job_service`. Avoids Celery/Redis dep; jobs share Flask `app_context()` for DB access. One active job per disease tag enforced via 409.
