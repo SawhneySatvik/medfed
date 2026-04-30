@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, Pill, FlaskConical, Receipt } from "lucide-react";
+import { CalendarDays, Pill, FlaskConical, Receipt, Sparkles } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,14 @@ import { BookAppointmentDialog } from "@/components/appointments/book-appointmen
 import { useMyPatientProfile } from "@/lib/hooks/use-patients";
 import { useAppointments } from "@/lib/hooks/use-appointments";
 import { usePatientPrescriptions } from "@/lib/hooks/use-prescriptions";
+import { useFeatureFlags } from "@/lib/hooks/use-feature-flags";
 import { formatDate, formatTime } from "@/lib/utils/format";
 
 export default function PatientDashboard() {
   const { data: profile, isLoading: profileLoading } = useMyPatientProfile();
   const { data: appointments, isLoading: apptsLoading } = useAppointments({ per_page: 5 });
   const { data: prescriptions } = usePatientPrescriptions(profile?.id || 0);
+  const { data: featureFlags } = useFeatureFlags();
 
   const upcomingCount = appointments?.items?.filter(
     (a) => a.status === "scheduled" || a.status === "checked_in"
@@ -35,6 +37,28 @@ export default function PatientDashboard() {
       >
         {profile && <BookAppointmentDialog patientId={profile.id} />}
       </PageHeader>
+
+      {featureFlags?.ai_triage !== false && (
+        <Card className="overflow-hidden border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50">
+          <CardContent className="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-md bg-emerald-100 text-emerald-700">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold">Need a quick health check?</p>
+                <p className="text-xs text-muted-foreground">
+                  Talk to MedFlow Triage in your language and get an urgency
+                  recommendation in seconds.
+                </p>
+              </div>
+            </div>
+            <Button asChild size="sm" variant="default">
+              <Link href="/triage">Open triage</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

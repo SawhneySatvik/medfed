@@ -1,6 +1,6 @@
 # MedFlow HMS — Client (Frontend)
 
-Next.js 14 frontend for the MedFlow Hospital Management System. Four role-based dashboards (Patient, Doctor, Admin, Super Admin) with a Clinical Premium design system. Phase 2 FL training UI built on top.
+Next.js 14 frontend for the MedFlow Hospital Management System. Four role-based dashboards (Patient, Doctor, Admin, Super Admin) with a Clinical Premium design system. Phase 2 FL training UI built on top. Phase 3 adds a public, multilingual `/triage` route powered by Gemini SSE streaming.
 
 ---
 
@@ -113,13 +113,28 @@ client/
 │   │       │   ├── billing/            # Invoices + payments + create
 │   │       │   └── labs/               # Status workflow + results upload
 │   │       │
-│   │       └── superadmin/            # Super Admin role (5 pages — Phase 2)
-│   │           ├── page.tsx            # Cross-hospital dashboard
-│   │           ├── hospitals/          # Hospital CRUD
-│   │           ├── disease-tags/       # FL vocabulary table + Create/Edit/Deactivate
-│   │           ├── cohorts/            # Tag selector + Recharts breakdown + "Train" launcher
-│   │           ├── training-jobs/      # Filterable jobs list
-│   │           │   └── [jobId]/        # Job detail: per-round chart + Apply Model + Cancel
+│   │       ├── superadmin/            # Super Admin role (5 pages — Phase 2)
+│   │       │   ├── page.tsx            # Cross-hospital dashboard
+│   │       │   ├── hospitals/          # Hospital CRUD
+│   │       │   ├── disease-tags/       # FL vocabulary table + Create/Edit/Deactivate
+│   │       │   ├── cohorts/            # Tag selector + Recharts breakdown + "Train" launcher
+│   │       │   ├── training-jobs/      # Filterable jobs list
+│   │       │   │   └── [jobId]/        # Job detail: per-round chart + Apply Model + Cancel
+│   │       │
+│   │       └── (No (dashboard) wrapper for /triage — see below)
+│   │
+│   ├── app/triage/                     # Phase 3: PUBLIC route (no auth) — top-level
+│   │   ├── layout.tsx                  # Minimal layout w/ header, footer, OG meta + theme color
+│   │   ├── page.tsx                    # Renders <ChatShell />
+│   │   └── _components/
+│   │       ├── chat-shell.tsx          # Owns useTriage; layout shell
+│   │       ├── language-picker.tsx     # 6-language Select (en/hi/ta/te/bn/kn)
+│   │       ├── message-list.tsx        # Auto-scrolling ScrollArea
+│   │       ├── message-bubble.tsx      # User vs assistant variants + UrgencyBadge + recommendations
+│   │       ├── composer.tsx            # Auto-grow Textarea + Send + Mic (Web Speech API)
+│   │       ├── urgency-badge.tsx       # EMERGENCY/URGENT/ROUTINE colour-coded chip
+│   │       ├── disclaimer-banner.tsx   # Required GSC safety copy
+│   │       └── facility-list.tsx       # Geolocation prompt + 3 nearest hospitals + Maps deep-link
 │   │
 │   ├── components/
 │   │   ├── ui/                        # shadcn/ui (auto-generated, 20+ components)
@@ -157,6 +172,7 @@ client/
 │   │   │   ├── cohorts.ts             # Phase 2 cohort breakdown
 │   │   │   ├── training-jobs.ts       # Phase 2 list/create/cancel/apply
 │   │   │   ├── risk-flags.ts          # Phase 2 patient risk flag list
+│   │   │   ├── triage.ts              # Phase 3 — getLanguages + streamTriage (SSE) + getNearestFacilities
 │   │   │   └── config.ts              # Feature flags
 │   │   │
 │   │   ├── hooks/                     # React Query hooks (per domain)
@@ -175,6 +191,10 @@ client/
 │   │   │   ├── use-cohort.ts          # Phase 2 — cohort breakdown
 │   │   │   ├── use-training-jobs.ts   # Phase 2 — smart polling on active jobs (2-3s; off on terminal)
 │   │   │   ├── use-risk-flags.ts      # Phase 2 — patient risk flag list
+│   │   │   ├── use-triage.ts          # Phase 3 — useReducer state machine, session_id + language localStorage
+│   │   │   ├── use-geolocation.ts     # Phase 3 — Web Geolocation w/ 1-hour TTL cache + manual fallback
+│   │   │   ├── use-nearest-facilities.ts  # Phase 3 — React Query wrapper, 60s stale
+│   │   │   ├── use-speech-recognition.ts  # Phase 3 — Web Speech API (incl. webkit prefix), BCP-47 locale
 │   │   │   └── use-feature-flags.ts   # useFeatureFlags
 │   │   │
 │   │   ├── stores/
@@ -293,6 +313,21 @@ The most complex page. Two-column layout:
 - RiskFlagsCard: severity-coloured rows (low=emerald, medium=amber, high=orange, critical=red),
   score (model confidence), description, model_version + relative timestamp
 
+### Triage Chatbot (`/triage`) — Phase 3, public + anonymous
+- **No auth, no sidebar** — middleware allow-listed; minimal layout with brand header + 108 footer
+- 6-language picker (en/hi/ta/te/bn/kn) with localStorage persistence
+- Streaming chat over **SSE** (event types: `delta` / `final` / `error`); message bubbles update in-place as deltas arrive; pulse dot shows in-flight
+- Severity-coloured `UrgencyBadge` (Emergency=red, Urgent=amber, Routine=emerald)
+- Recommended-action card + follow-up question list per assistant turn
+- **Voice input** via Web Speech API: BCP-47 locale switches with the language picker; mic button swaps to red animated-pulse `MicOff` while listening; live interim transcript shown below textarea
+- **Geolocation prompt** appears once urgency lands → top-3 nearest hospitals with distance + ER badge + "Directions" button (Google Maps deep-link). Manual-fallback dropdown (Bangalore / Mumbai / Delhi) when permission is denied
+- Coords forwarded on subsequent chat sends so analytics rows carry geo context
+- Error banner with one-click **Retry** that resends the last user message
+- "New conversation" button resets state and aborts any in-flight stream
+- Mobile-first responsive; SSR-safe (no `localStorage` access during render)
+- Open Graph + Twitter card meta + theme color (`#0d9488` teal) — URL previews well when shared
+- Patient dashboard hosts a CTA card linking to `/triage` (gated behind `useFeatureFlags().ai_triage`)
+
 ---
 
 ## React Query Patterns
@@ -340,7 +375,7 @@ npm start                # Serve production build
 npm run lint             # ESLint check
 ```
 
-**Build output**: 28 static pages + 3 dynamic (`[appointmentId]`, `[patientId]`, `[jobId]`)
+**Build output**: 29 static pages + 3 dynamic (`[appointmentId]`, `[patientId]`, `[jobId]`); the public `/triage` route is static
 
 ---
 
@@ -354,13 +389,14 @@ npm run lint             # ESLint check
 
 ---
 
-## Route Map (31 routes)
+## Route Map (32 routes)
 
 | Route | Role | Description |
 |-------|------|-------------|
 | `/login` | Public | Login page with demo credentials |
 | `/register` | Public | Registration with role selection |
-| `/patient` | Patient | Dashboard: stats + appointments |
+| `/triage` | **Public — no auth** | **Phase 3** — multilingual Gemini triage chatbot, voice input, nearest-facility routing |
+| `/patient` | Patient | Dashboard: stats + appointments + triage CTA card |
 | `/patient/appointments` | Patient | List + book + cancel |
 | `/patient/doctors` | Patient | Find doctors |
 | `/patient/prescriptions` | Patient | Drug lists with status |

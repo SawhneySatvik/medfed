@@ -88,4 +88,12 @@ export const queryKeys = {
   config: {
     features: ["config", "features"] as const,
   },
+  triage: {
+    languages: ["triage", "languages"] as const,
+    nearestFacilities: (
+      lat: number | null,
+      lng: number | null,
+      urgency: string | null,
+    ) => ["triage", "nearest-facilities", lat, lng, urgency] as const,
+  },
 } as const;

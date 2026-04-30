@@ -457,6 +457,52 @@ export interface TrainingJobApplyResult {
   model_version: string;
 }
 
+/* ── Triage chatbot (Phase 3) ─────────────────────────── */
+export type Urgency = "EMERGENCY" | "URGENT" | "ROUTINE";
+
+export interface TriageLanguage {
+  code: string;
+  name: string;
+  stt_locale: string;
+}
+
+export interface TriageMessage {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface TriageFinalPayload {
+  assistant_reply: string;
+  urgency: Urgency;
+  reasoning: string;
+  recommended_action: string;
+  follow_up_questions: string[];
+}
+
+export type TriageStreamEvent =
+  | { kind: "delta"; text: string }
+  | { kind: "final"; payload: TriageFinalPayload }
+  | { kind: "error"; message: string };
+
+export interface TriageChatRequest {
+  session_id: string;
+  language: string;
+  message: string;
+  history?: TriageMessage[];
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface NearestFacility {
+  hospital_id: number;
+  name: string;
+  city: string | null;
+  distance_km: number;
+  is_emergency_capable: boolean;
+  specialties: string[];
+  maps_directions_url: string;
+}
+
 /* ── Feature Flags ───────────────────────────────── */
 export interface FeatureFlags {
   ai_triage: boolean;
