@@ -11,12 +11,13 @@ SQLAlchemy>=2.0
 marshmallow>=3.21
 python-dotenv>=1.0
 gunicorn>=22.0
-
-# FL / numerics (Phase 2C+; FedAvg implemented in-process — no Ray dependency)
-# numpy pinned <2 for torch 2.2.x C-extension compatibility on Python 3.9.
 numpy>=1.26,<2
 torch>=2.0,<3.0
 scikit-learn>=1.4
+
+# AI / Gemini (Phase 3 — patient triage chatbot)
+google-genai>=0.4
+flask-limiter>=3.5
 
 # Dev / Test
 pytest>=8.0

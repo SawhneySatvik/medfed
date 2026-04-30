@@ -53,6 +53,16 @@ class BaseConfig:
         "pharmacy_module": False,
     }
 
+    # Phase 3 — Triage chatbot config
+    AI_MODE = os.getenv("AI_MODE", "mock")  # "live" or "mock"
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    MAX_TRIAGE_TURNS = int(os.getenv("MAX_TRIAGE_TURNS", 10))
+    TRIAGE_RATE_LIMIT = os.getenv(
+        "TRIAGE_RATE_LIMIT", "10 per minute, 100 per day"
+    )
+    GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "")
+
 
 class DevConfig(BaseConfig):
     """Development configuration — SQLite, debug on."""
@@ -69,6 +79,11 @@ class TestConfig(BaseConfig):
     ENVIRONMENT = "test"
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     JWT_SECRET_KEY = "test-secret-key"
+    # Force mock mode in tests — no live Gemini calls under any
+    # circumstance; flask-limiter is also disabled so per-route caps
+    # don't interfere with deterministic test runs.
+    AI_MODE = "mock"
+    RATELIMIT_ENABLED = False
 
 
 class ProdConfig(BaseConfig):

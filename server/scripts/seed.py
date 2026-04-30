@@ -32,7 +32,7 @@ def run_seed():
 
     print("Seeding database...")
 
-    # 1. Default hospital
+    # 1. Default hospital — Bangalore (Hospital 1)
     hospital = Hospital.query.filter_by(id=1).first()
     if not hospital:
         hospital = Hospital(
@@ -43,12 +43,25 @@ def run_seed():
             state="Karnataka",
             phone="+91-80-12345678",
             license_number="MF-DEV-001",
+            latitude=12.9716,
+            longitude=77.5946,
+            specialties=["general", "cardio", "emergency", "ortho"],
+            is_emergency_capable=True,
         )
         db.session.add(hospital)
         db.session.commit()
         print("  Created default hospital")
     else:
-        print("  Hospital already exists")
+        # Backfill geo on existing rows so older seeds keep working.
+        if hospital.latitude is None or hospital.longitude is None:
+            hospital.latitude = 12.9716
+            hospital.longitude = 77.5946
+            hospital.specialties = ["general", "cardio", "emergency", "ortho"]
+            hospital.is_emergency_capable = True
+            db.session.commit()
+            print("  Backfilled geo on default hospital")
+        else:
+            print("  Hospital already exists")
 
     # 2. Seed users
     seed_users = [
@@ -281,10 +294,31 @@ def run_seed():
     else:
         print("  Super admin already exists")
 
-    # Additional hospitals for FL demo
+    # Additional hospitals for FL demo + Phase 3 triage facility routing
     extra_hospitals = [
-        {"id": 2, "name": "City Care Hospital", "city": "Bangalore", "state": "Karnataka", "license_number": "MF-DEV-002"},
-        {"id": 3, "name": "Sunrise Medical Center", "city": "Mumbai", "state": "Maharashtra", "license_number": "MF-DEV-003"},
+        {
+            "id": 2,
+            "name": "City Care Hospital",
+            "city": "Bangalore",
+            "state": "Karnataka",
+            "license_number": "MF-DEV-002",
+            # ~6km north of Hospital 1 — both serve the same metro area.
+            "latitude": 13.0359,
+            "longitude": 77.5970,
+            "specialties": ["general", "pediatrics", "obg", "emergency"],
+            "is_emergency_capable": True,
+        },
+        {
+            "id": 3,
+            "name": "Sunrise Medical Center",
+            "city": "Mumbai",
+            "state": "Maharashtra",
+            "license_number": "MF-DEV-003",
+            "latitude": 19.0760,
+            "longitude": 72.8777,
+            "specialties": ["general", "cardio", "ortho"],
+            "is_emergency_capable": False,
+        },
     ]
 
     for h_data in extra_hospitals:
@@ -293,6 +327,15 @@ def run_seed():
             h = Hospital(**h_data, address=f"{h_data['name']} Campus", phone="+91-00-00000000")
             db.session.add(h)
             db.session.flush()
+        elif h.latitude is None or h.longitude is None:
+            # Backfill geo on existing rows.
+            h.latitude = h_data["latitude"]
+            h.longitude = h_data["longitude"]
+            h.specialties = h_data["specialties"]
+            h.is_emergency_capable = h_data["is_emergency_capable"]
+            db.session.flush()
+            print(f"  Backfilled geo on {h_data['name']}")
+            continue
 
             hid = h_data["id"]
             suffix = hid

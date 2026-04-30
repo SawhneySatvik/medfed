@@ -4,11 +4,12 @@ MedFlow HMS — Flask Application Factory
 
 import os
 
+import click
 from flask import Flask
 
 from app.config import config_map
 from app.extensions import api as smorest_api
-from app.extensions import bcrypt, cors, db, jwt, ma, migrate
+from app.extensions import bcrypt, cors, db, jwt, limiter, ma, migrate
 
 # Import all models so they register with SQLAlchemy metadata (needed for migrations).
 # This must happen at module level before create_app runs.
@@ -31,6 +32,7 @@ def create_app(config_name=None):
     ma.init_app(flask_app)
     cors.init_app(flask_app, origins=flask_app.config["ALLOWED_ORIGINS"])
     smorest_api.init_app(flask_app)
+    limiter.init_app(flask_app)
 
     # Register blueprints
     from app.api import register_blueprints
@@ -106,4 +108,33 @@ def _register_cli(flask_app):
         print(
             f"Reset FL: {n_jobs} jobs, {n_rounds} round rows, "
             f"{n_flags} risk flags, {n_files} model files removed."
+        )
+
+    @flask_app.cli.command("cleanup-triage")
+    @click.option(
+        "--days",
+        type=int,
+        default=30,
+        show_default=True,
+        help="Delete triage_conversations rows older than this many days.",
+    )
+    def cleanup_triage_command(days):
+        """TTL sweep for the triage_conversations table.
+
+        Phase 3 stores anonymous chat audit rows for analytics. Run this
+        periodically (cron, or on a schedule via Cloud Run jobs) to keep
+        the table bounded.
+        """
+        from datetime import datetime, timedelta, timezone
+
+        from app.models.triage_conversation import TriageConversation
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        deleted = TriageConversation.query.filter(
+            TriageConversation.occurred_at < cutoff
+        ).delete()
+        db.session.commit()
+        print(
+            f"cleanup-triage: removed {deleted} rows older than {days} days "
+            f"(cutoff: {cutoff.isoformat()})."
         )

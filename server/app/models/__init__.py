@@ -17,4 +17,5 @@ from app.models.patient_tag import PatientTag  # noqa: F401
 from app.models.prescription import Prescription, PrescriptionItem  # noqa: F401
 from app.models.risk_flag import RiskFlag  # noqa: F401
 from app.models.training_job import TrainingJob  # noqa: F401
+from app.models.triage_conversation import TriageConversation  # noqa: F401
 from app.models.user import User  # noqa: F401

@@ -19,6 +19,7 @@ def register_blueprints(smorest_api):
         disease_tags_blp,
         superadmin_fl_blp,
     )
+    from app.api.v1.triage import blp as triage_blp
 
     smorest_api.register_blueprint(health_blp, url_prefix="/api/v1")
     smorest_api.register_blueprint(config_blp, url_prefix="/api/v1/config")
@@ -35,3 +36,4 @@ def register_blueprints(smorest_api):
     smorest_api.register_blueprint(superadmin_blp, url_prefix="/api/v1/superadmin")
     smorest_api.register_blueprint(superadmin_fl_blp, url_prefix="/api/v1/superadmin")
     smorest_api.register_blueprint(disease_tags_blp, url_prefix="/api/v1/disease-tags")
+    smorest_api.register_blueprint(triage_blp, url_prefix="/api/v1/triage")
