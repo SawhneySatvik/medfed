@@ -299,3 +299,75 @@ def stream_triage(
         yield from _live_stream(messages, language)
     else:
         yield from _mock_stream(language)
+
+
+# ── Phase 3.5: non-streaming structured-output helper ────────────────
+
+
+class GeminiError(RuntimeError):
+    """Raised when a structured-output call fails (parse error, no key,
+    SDK exception). The clinical service catches and surfaces these as
+    HTTP 502s so the doctor sees a clear retry-able failure."""
+
+
+def generate_structured(
+    *,
+    system_prompt: str,
+    user_prompt: str,
+    response_schema: Dict[str, Any],
+    mock_response: Dict[str, Any],
+    temperature: float = 0.2,
+) -> Dict[str, Any]:
+    """One-shot Gemini call that returns a parsed JSON object.
+
+    Used by the doctor-facing clinical AI features (SOAP summary,
+    ICD-10 suggest, discharge summary) where the route handler doesn't
+    need streaming — just give me the structured output.
+
+    Mode selection:
+      - ``AI_MODE=mock`` → return ``mock_response`` deepcopy unchanged.
+      - ``AI_MODE=live`` → call Gemini with ``response_schema`` enforcement.
+        Raises :class:`GeminiError` on any failure (no API key, bad JSON,
+        SDK exception). Caller is expected to translate to HTTP.
+    """
+    mode = current_app.config.get("AI_MODE", "mock")
+    if mode != "live":
+        # Deep copy via json round-trip so callers can safely mutate.
+        return json.loads(json.dumps(mock_response))
+
+    try:
+        from google import genai  # type: ignore[import-untyped]
+        from google.genai import types  # type: ignore[import-untyped]
+    except ImportError as exc:
+        raise GeminiError(f"google-genai not installed: {exc}") from exc
+
+    api_key = current_app.config.get("GEMINI_API_KEY", "")
+    if not api_key:
+        raise GeminiError("GEMINI_API_KEY is not configured")
+
+    model = current_app.config.get("GEMINI_MODEL", "gemini-2.5-flash")
+
+    try:
+        client = genai.Client(api_key=api_key)
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            response_schema=response_schema,
+            temperature=temperature,
+        )
+        response = client.models.generate_content(
+            model=model,
+            contents=[{"role": "user", "parts": [{"text": user_prompt}]}],
+            config=config,
+        )
+        text = getattr(response, "text", "") or ""
+    except Exception as exc:  # pragma: no cover — network paths
+        logger.exception("Gemini structured call failed")
+        raise GeminiError(f"Gemini call failed: {exc}") from exc
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise GeminiError(
+            f"Gemini response was not valid JSON: {text[:200]}"
+        ) from exc

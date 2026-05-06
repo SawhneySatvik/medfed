@@ -46,6 +46,11 @@ class BaseConfig:
     # Feature flags
     FEATURE_FLAGS = {
         "ai_triage": os.getenv("AI_MODE", "mock") == "live",
+        # Phase 3.5 — doctor-facing clinical AI (SOAP summary, ICD-10
+        # suggest, drug interactions, discharge summary). Independent
+        # of `ai_triage` so operators can ship one without the other.
+        "ai_clinical": os.getenv("AI_MODE", "mock") == "live"
+        or os.getenv("ENABLE_AI_CLINICAL", "true").lower() in {"1", "true", "yes"},
         "federated_learning": True,
         "firebase_notifications": False,
         "redis_cache": False,

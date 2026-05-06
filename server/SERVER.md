@@ -65,6 +65,8 @@ flask run --port 8000
 | **AI — Gemini SDK** | `google-genai>=0.4` (lazy-loaded; mock mode default) |
 | **AI — model** | Gemini 2.5 Flash (configurable via `GEMINI_MODEL`) |
 | **AI — streaming** | Server-Sent Events via Flask `stream_with_context` |
+| **AI — clinical (3.5)** | Non-streaming `generate_structured` JSON helper for doctor-facing tasks |
+| **Drug interactions** | Curated DB rules table — 30 high-impact pairs seeded; structured + audit-friendly |
 | **Rate limiting** | flask-limiter (per-IP, in-memory storage in dev) |
 
 ---
@@ -102,14 +104,15 @@ server/
 │   │   ├── patient_tag.py      # Phase 2: tenant-scoped m2m, soft-delete with audit
 │   │   ├── training_job.py     # Phase 2: one row per FL run; cohort_snapshot + metrics JSON
 │   │   ├── fl_client_round.py  # Phase 2: per-round per-client telemetry (drives chart)
-│   │   └── triage_conversation.py  # Phase 3: anonymous chat audit (SHA-256 IP hash)
+│   │   ├── triage_conversation.py  # Phase 3: anonymous chat audit (SHA-256 IP hash)
+│   │   └── drug_interaction_rule.py  # Phase 3.5: curated pairwise interaction rules (global)
 │   │
 │   ├── schemas/                # Marshmallow request/response schemas
 │   │   ├── auth.py, patient.py, doctor.py, appointment.py,
 │   │   │   consultation.py, prescription.py, lab_order.py,
 │   │   │   invoice.py, bed.py, common.py, superadmin.py,
 │   │   │   disease_tag.py, patient_tag.py, cohort.py,
-│   │   │   training_job.py, risk_flag.py, triage.py
+│   │   │   training_job.py, risk_flag.py, triage.py, clinical.py
 │   │
 │   ├── services/               # Business logic layer
 │   │   ├── auth_service.py     # Register, authenticate, generate tokens
@@ -127,8 +130,10 @@ server/
 │   │   ├── cohort_service.py         # Phase 2: per-tag breakdown + eligibility
 │   │   ├── training_job_service.py   # Phase 2: create/start (threaded)/cancel/apply
 │   │   ├── risk_flag_service.py      # Phase 2: read-side, hospital-scoped
-│   │   ├── gemini_service.py         # Phase 3: Gemini SDK wrapper, mock + live, structured output
-│   │   └── triage_service.py         # Phase 3: chat coordinator + haversine + IP hash + persistence
+│   │   ├── gemini_service.py         # Phase 3: SDK wrapper (streaming + non-streaming structured output)
+│   │   ├── triage_service.py         # Phase 3: chat coordinator + haversine + IP hash + persistence
+│   │   ├── clinical_ai_service.py    # Phase 3.5: SOAP summary, ICD-10 suggest, discharge summary
+│   │   └── drug_interaction_service.py  # Phase 3.5: pairwise lookup against curated rules
 │   │
 │   ├── fl/                     # Phase 2: federated learning package
 │   │   ├── synthetic.py        # Deterministic per-(patient,tag) synthetic vitals
@@ -155,7 +160,8 @@ server/
 │   │   ├── admin.py            # Staff CRUD + KPI dashboard
 │   │   ├── superadmin.py       # Hospital CRUD + cross-hospital dashboard
 │   │   ├── superadmin_fl.py    # Phase 2: disease-tag CRUD + cohort + training jobs
-│   │   └── triage.py           # Phase 3: public SSE chat + nearest-facilities
+│   │   ├── triage.py           # Phase 3: public SSE chat + nearest-facilities
+│   │   └── clinical.py         # Phase 3.5: doctor-facing AI (SOAP/ICD/discharge/drug-interactions)
 │   │
 │   ├── middleware/
 │   │   ├── auth.py             # role_required() + inject_user_context() decorators
@@ -172,12 +178,12 @@ server/
 │   └── smoke_triage.py         # End-to-end triage flow (languages → SSE chat → nearest-facilities)
 │
 ├── migrations/                 # Flask-Migrate / Alembic
-│   └── versions/               # Migration files (6 revisions through Phase 3)
+│   └── versions/               # Migration files (7 revisions through Phase 3.5)
 │
 ├── instance/
 │   └── fl_models/              # Persisted PyTorch state for completed jobs (gitignored)
 │
-└── tests/                      # Integration test suite (150 tests)
+└── tests/                      # Integration test suite (174 tests)
     ├── conftest.py             # Fixtures: app, client, auth headers (incl. super_admin), shared data
     ├── test_auth.py            # 7 tests
     ├── test_patients.py        # 5 tests
@@ -198,16 +204,19 @@ server/
     │   ├── test_runner.py      # 3 tests (full job, fails on insufficient clients, FedProx path)
     │   ├── test_inference.py   # 5 tests (write, idempotency, refuse uncompleted, auto-apply, DP)
     │   └── test_lifecycle.py   # 5 tests (duplicate-active, cancel paths, auto-apply failure)
-    └── test_triage/            # Phase 3
-        ├── test_languages.py   # 6 tests (vocab shape, anonymous access, mock contract, fallback, Devanagari)
-        ├── test_chat.py        # 8 tests (SSE event sequence, persistence, geo, schema rejection, max-turns, IP hash)
-        ├── test_facilities.py  # 13 tests (haversine math, EMERGENCY filter, no-geo skip, limit clamp, endpoint)
-        └── test_cleanup.py     # 3 tests (TTL CLI: old removed, fresh preserved, custom --days, idempotent)
+    ├── test_triage/            # Phase 3
+    │   ├── test_languages.py   # 6 tests (vocab shape, anonymous access, mock contract, fallback, Devanagari)
+    │   ├── test_chat.py        # 8 tests (SSE event sequence, persistence, geo, schema rejection, max-turns, IP hash)
+    │   ├── test_facilities.py  # 13 tests (haversine math, EMERGENCY filter, no-geo skip, limit clamp, endpoint)
+    │   └── test_cleanup.py     # 3 tests (TTL CLI: old removed, fresh preserved, custom --days, idempotent)
+    └── test_clinical/          # Phase 3.5
+        ├── test_clinical_ai.py        # 11 tests (SOAP/ICD/discharge happy paths, RBAC, tenant scope, schema rejection)
+        └── test_drug_interactions.py  # 13 tests (normalisation, severity sort, unmatched-drug reporting, endpoint)
 ```
 
 ---
 
-## API Endpoints (~70 total)
+## API Endpoints (~74 total)
 
 ### Public
 
@@ -379,6 +388,19 @@ per day` per IP, configurable via `TRIAGE_RATE_LIMIT` env var.
 | POST | `/api/v1/triage/chat` | **SSE stream** — `event: delta` / `event: final` / `event: error`. Persists `TriageConversation` row per turn (SHA-256 IP hash, never raw IP) |
 | POST | `/api/v1/triage/nearest-facilities` | Top-3 hospitals by haversine distance + Google Maps deep-link. Filters by `is_emergency_capable` when `urgency=EMERGENCY` |
 
+### Clinical AI (Phase 3.5 — doctor + admin, tenant-scoped)
+
+Doctor-facing AI for the consultation workspace. Gemini-backed
+endpoints honour `AI_MODE=mock` so dev/CI works without an API key.
+Drug interactions use the curated `drug_interaction_rules` table.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/clinical/soap-summary` | `{consultation_id}` → 2-3 sentence summary + key findings + differential diagnoses |
+| POST | `/api/v1/clinical/icd10-suggest` | `{diagnosis_text}` → top-3 ICD-10 codes with confidence scores |
+| POST | `/api/v1/clinical/discharge-summary` | `{consultation_id}` → summary + meds_at_discharge + follow_up_instructions + red_flags |
+| POST | `/api/v1/clinical/drug-interactions` | `{drug_names: [str]}` → pairwise warnings (major/moderate/minor) + unmatched-drugs list |
+
 ---
 
 ## Database Schema
@@ -418,6 +440,12 @@ global / no `hospital_id`):
 | `hospitals.latitude`, `longitude`, `specialties` (JSON), `is_emergency_capable` | Drives haversine routing + EMERGENCY filter on `/triage/nearest-facilities` |
 | `triage_conversations` | Anonymous chat audit log: `session_id`, `language`, `user_message`, `assistant_response`, `urgency`, `recommended_action`, `requested_geo_lat/lng`, `selected_hospital_id` FK, **`client_ip_hash` (SHA-256, never raw IP)**, `occurred_at`. TTL via `flask cleanup-triage` |
 
+**Phase 3.5 additions:**
+
+| Table | Purpose |
+|-------|---------|
+| `drug_interaction_rules` | Curated pairwise rules (`drug_a < drug_b`, `severity ∈ {major,moderate,minor}`, `description`, `references_url`). Global / no `hospital_id`. Seeded with 30 high-impact pairs |
+
 ---
 
 ## Authentication
@@ -444,10 +472,10 @@ def get(self):
 source .venv/bin/activate
 python -m pytest -q
 
-# 150 tests across 16 files, all passing
+# 174 tests across 18 files, all passing
 # Uses in-memory SQLite — no external dependencies
 # torch + numpy import once; FL runner executes in <2s on tiny synthetic data
-# Triage tests run in mock mode (TestConfig forces AI_MODE=mock + RATELIMIT_ENABLED=False)
+# Triage + clinical tests run in mock mode (TestConfig forces AI_MODE=mock + RATELIMIT_ENABLED=False)
 ```
 
 ### CLI Helpers
@@ -502,6 +530,8 @@ See `.env.example` for the full list. Key variables:
 - **DP approach (Phase 2)**: Client-level Gaussian noise on **weight deltas** (clip L2 to 1.0, add `N(0, σ²)` where `σ = noise_multiplier × clip`) — appropriate for cross-silo FL where each "client" is a hospital, not a person. Lighter than Opacus' per-sample-gradient DP. The `dp_epsilon_proxy` shown in the UI is a rough heuristic; the FYP report should swap in Opacus' RDP accountant for the final ε numbers.
 - **Async training**: Daemon `threading.Thread` + module-level `_ACTIVE` registry per `training_job_service`. Avoids Celery/Redis dep; jobs share Flask `app_context()` for DB access. One active job per disease tag enforced via 409.
 - **Triage SDK choice (Phase 3)**: `google-genai>=0.4` (the new official SDK) — lazy-imported so the mock path doesn't pay the import cost. The streaming contract `("delta", str) | ("final", dict) | ("error", str)` is identical for mock + live so the route handler and React consumer don't branch on mode. Live mode buffers the JSON server-side and re-streams `assistant_reply` text deltas to keep the contract uniform — slight TTFB cost vs forwarding raw JSON fragments, paid back in simpler frontend.
+- **Clinical AI helper (Phase 3.5)**: A separate non-streaming `gemini_service.generate_structured(...)` for one-shot JSON tasks (SOAP summary, ICD-10 suggest, discharge summary). Mock mode returns a deepcopy of a per-task fixture; live mode raises `GeminiError` on parse / API-key / SDK failures, which the route handler translates to HTTP 502. Mock fixtures are deterministic so unit tests can assert on shape, not values.
+- **Drug interactions (Phase 3.5)**: Curated `drug_interaction_rules` table — 30 high-impact pairs covering anticoagulants, MAOIs/SSRIs, statin × CYP3A4 inhibitors, QT prolongers, ACE × K-sparing, absorption interactions. **Not Gemini** by design (locked decision): structured output is auditable, the description + references_url fields are explicit citations, and a missed interaction is a known unknown rather than a hallucination. The service reports `unmatched_drugs` so the UI can flag inputs that aren't in the table — explicit "absence ≠ safety". Upgrade path: full RxNorm download or commercial drug-interaction API in Phase 4+.
 - **Triage privacy (Phase 3)**: Public endpoint, anonymous by design. Raw client IP is **never** stored — only SHA-256 hash on `triage_conversations.client_ip_hash`. User messages are stored for analytics but exposed by no read API; `flask cleanup-triage --days 30` is the TTL sweep. Persistence wraps the SSE generator in `try/finally` so partial conversations (client disconnect) still get logged.
 - **Triage rate limiting (Phase 3)**: Per-IP via `flask-limiter` with default `10 per minute, 100 per day` for `/triage/chat` and `/triage/nearest-facilities`. `get_remote_address` reads `X-Forwarded-For` correctly under Cloud Run. `RATELIMIT_ENABLED=False` in `TestConfig` so test runs aren't throttled.
 - **Facility routing (Phase 3)**: Pure-Python haversine over `Hospital.query.filter(latitude.isnot(None), longitude.isnot(None))`. Free, no API key needed for the GSC submission. The `maps_directions_url` deep-link opens the Maps app on mobile and the web Maps view on desktop. Distance Matrix API swap is documented but unused — only worth the paid key if travel-time matters for the demo.

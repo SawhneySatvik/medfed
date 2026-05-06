@@ -8,6 +8,7 @@ from app.models.bed import Bed  # noqa: F401
 from app.models.consultation import Consultation  # noqa: F401
 from app.models.disease_tag import DiseaseTag  # noqa: F401
 from app.models.doctor import Doctor, DoctorSchedule  # noqa: F401
+from app.models.drug_interaction_rule import DrugInteractionRule  # noqa: F401
 from app.models.fl_client_round import FLClientRound  # noqa: F401
 from app.models.hospital import Hospital  # noqa: F401
 from app.models.invoice import Invoice  # noqa: F401

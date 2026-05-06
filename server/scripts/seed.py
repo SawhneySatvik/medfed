@@ -558,6 +558,71 @@ def run_seed():
     else:
         print(f"  Synthetic FL features already present ({skipped} rows)")
 
+    # ── Drug interaction rules (Phase 3.5B) ─────────────────────
+    # 30 high-impact pairs covering anticoagulants, antiplatelets,
+    # MAOIs/SSRIs, statins, NSAIDs, QT-prolongers, and common
+    # primary-care concerns. Stored canonically with drug_a < drug_b.
+    from app.models.drug_interaction_rule import DrugInteractionRule
+
+    NLM = "https://www.nlm.nih.gov/medlineplus/druginteractions.html"
+    drug_rules = [
+        # ── Major (life-threatening if combined) ─────────────────
+        ("ibuprofen", "warfarin", "major", "Increased bleeding risk: NSAIDs add antiplatelet effect to warfarin's anticoagulation. Consider acetaminophen.", NLM),
+        ("aspirin", "warfarin", "major", "Combined antiplatelet + anticoagulant — major GI/intracranial bleed risk. Use only with strict INR monitoring.", NLM),
+        ("clopidogrel", "warfarin", "major", "Dual antithrombotic therapy with very high bleeding risk; restrict to time-limited indications.", NLM),
+        ("linezolid", "sertraline", "major", "Risk of serotonin syndrome — both increase serotonergic activity. Avoid combination.", NLM),
+        ("linezolid", "fluoxetine", "major", "Serotonin syndrome risk; require 14-day washout from fluoxetine before linezolid.", NLM),
+        ("phenelzine", "sertraline", "major", "MAOI + SSRI combination causes serotonin syndrome. Contraindicated.", NLM),
+        ("tramadol", "phenelzine", "major", "Serotonin syndrome + seizure risk with MAOI + tramadol. Contraindicated.", NLM),
+        ("simvastatin", "clarithromycin", "major", "Clarithromycin (CYP3A4 inhibitor) raises simvastatin levels → rhabdomyolysis risk. Hold statin.", NLM),
+        ("atorvastatin", "clarithromycin", "major", "Increased atorvastatin exposure with risk of rhabdomyolysis; avoid or reduce dose.", NLM),
+        ("amiodarone", "ciprofloxacin", "major", "Additive QT prolongation; risk of torsades de pointes. Avoid combination.", NLM),
+        ("methotrexate", "trimethoprim", "major", "Trimethoprim potentiates methotrexate toxicity (pancytopenia). Avoid.", NLM),
+        ("metformin", "iohexol", "major", "IV contrast can precipitate lactic acidosis in patients on metformin; hold metformin around contrast use.", NLM),
+
+        # ── Moderate (caution + monitoring) ──────────────────────
+        ("aspirin", "ibuprofen", "moderate", "Ibuprofen blocks aspirin's antiplatelet effect; if both needed, take aspirin ≥2 hours before ibuprofen.", NLM),
+        ("amlodipine", "simvastatin", "moderate", "Amlodipine raises simvastatin AUC; cap simvastatin at 20 mg/day.", NLM),
+        ("ciprofloxacin", "warfarin", "moderate", "Ciprofloxacin can potentiate warfarin (INR rise); monitor INR closely.", NLM),
+        ("digoxin", "amiodarone", "moderate", "Amiodarone roughly doubles digoxin levels; halve digoxin dose and monitor.", NLM),
+        ("digoxin", "furosemide", "moderate", "Loop-diuretic-induced hypokalaemia increases digoxin toxicity risk; monitor electrolytes.", NLM),
+        ("lisinopril", "potassium chloride", "moderate", "ACE inhibitors retain potassium; supplemental KCl can cause hyperkalaemia.", NLM),
+        ("lisinopril", "spironolactone", "moderate", "Combined potassium-sparing effect; monitor K+ and renal function.", NLM),
+        ("metoprolol", "verapamil", "moderate", "Both reduce AV conduction; bradycardia and heart block risk.", NLM),
+        ("clarithromycin", "warfarin", "moderate", "Clarithromycin potentiates warfarin; monitor INR, consider dose reduction.", NLM),
+        ("fluconazole", "warfarin", "moderate", "Azoles inhibit warfarin metabolism; INR may rise sharply within 3-5 days.", NLM),
+        ("paracetamol", "warfarin", "moderate", "Sustained acetaminophen >2 g/day can elevate INR; monitor with chronic use.", NLM),
+        ("sertraline", "tramadol", "moderate", "Additive serotonergic activity; watch for serotonin syndrome signs.", NLM),
+        ("ondansetron", "amiodarone", "moderate", "QT prolongation risk; obtain baseline ECG.", NLM),
+
+        # ── Minor (rarely clinically significant) ────────────────
+        ("ciprofloxacin", "ferrous sulfate", "minor", "Iron reduces fluoroquinolone absorption; separate doses by ≥2 hours.", NLM),
+        ("levothyroxine", "calcium carbonate", "minor", "Calcium reduces levothyroxine absorption; take 4 hours apart.", NLM),
+        ("levothyroxine", "ferrous sulfate", "minor", "Iron reduces levothyroxine absorption; separate by 4 hours.", NLM),
+        ("doxycycline", "calcium carbonate", "minor", "Calcium chelates doxycycline, reducing absorption; separate by 2 hours.", NLM),
+        ("metformin", "alcohol", "minor", "Heavy alcohol use raises lactic-acidosis risk on metformin; counsel moderation.", NLM),
+    ]
+
+    rules_added = 0
+    for a, b, severity, description, ref in drug_rules:
+        # Canonicalise pair: drug_a < drug_b lexicographically.
+        if a > b:
+            a, b = b, a
+        existing = DrugInteractionRule.query.filter_by(drug_a=a, drug_b=b).first()
+        if not existing:
+            db.session.add(
+                DrugInteractionRule(
+                    drug_a=a, drug_b=b, severity=severity,
+                    description=description, references_url=ref,
+                )
+            )
+            rules_added += 1
+    if rules_added:
+        db.session.commit()
+        print(f"  Created {rules_added} drug interaction rules")
+    else:
+        print("  Drug interaction rules already seeded")
+
     print("\nSeed complete. Ready for demo!")
     print("  Login: superadmin@medflow.dev / superadmin123  (Super Admin)")
     print("  Login: admin@medflow.dev / admin123             (Hospital 1 Admin)")
