@@ -1,6 +1,6 @@
 # MedFlow HMS — Client (Frontend)
 
-Next.js 14 frontend for the MedFlow Hospital Management System. Four role-based dashboards (Patient, Doctor, Admin, Super Admin) with a Clinical Premium design system. Phase 2 FL training UI built on top. Phase 3 adds a public, multilingual `/triage` route powered by Gemini SSE streaming.
+Next.js 14 frontend for the MedFlow Hospital Management System. Four role-based dashboards (Patient, Doctor, Admin, Super Admin) with a Clinical Premium design system. Phase 2 FL training UI built on top. Phase 3 adds a public, multilingual `/triage` route powered by Gemini SSE streaming. Phase 3.5 wires doctor-facing clinical AI (SOAP summary, ICD-10 suggest, drug interactions, discharge summary) into the consultation workspace.
 
 ---
 
@@ -95,7 +95,12 @@ client/
 │   │       │   ├── page.tsx            # Dashboard: today's queue
 │   │       │   ├── appointments/       # Status transitions (check-in/start/complete)
 │   │       │   ├── consultation/
-│   │       │   │   └── [appointmentId]/ # SOAP workspace (most complex page)
+│   │       │   │   └── [appointmentId]/ # SOAP workspace + Phase 3.5 AI assist
+│   │       │   │       └── _components/
+│   │       │   │           ├── soap-summary-button.tsx       # Dialog with summary + key findings
+│   │       │   │           ├── icd-suggest-button.tsx        # Popover w/ top-3 codes + confidence
+│   │       │   │           ├── discharge-summary-button.tsx  # Dialog w/ meds + follow-up + red flags
+│   │       │   │           └── drug-interaction-panel.tsx    # Auto-fires on prescription edits
 │   │       │   ├── patients/           # Search + list + detail view
 │   │       │   │   └── [patientId]/    # History tabs + TagManager + RiskFlagsCard (Phase 2)
 │   │       │   │       └── _components/
@@ -173,6 +178,7 @@ client/
 │   │   │   ├── training-jobs.ts       # Phase 2 list/create/cancel/apply
 │   │   │   ├── risk-flags.ts          # Phase 2 patient risk flag list
 │   │   │   ├── triage.ts              # Phase 3 — getLanguages + streamTriage (SSE) + getNearestFacilities
+│   │   │   ├── clinical.ts            # Phase 3.5 — SOAP/ICD/discharge/drug-interactions
 │   │   │   └── config.ts              # Feature flags
 │   │   │
 │   │   ├── hooks/                     # React Query hooks (per domain)
@@ -195,6 +201,7 @@ client/
 │   │   │   ├── use-geolocation.ts     # Phase 3 — Web Geolocation w/ 1-hour TTL cache + manual fallback
 │   │   │   ├── use-nearest-facilities.ts  # Phase 3 — React Query wrapper, 60s stale
 │   │   │   ├── use-speech-recognition.ts  # Phase 3 — Web Speech API (incl. webkit prefix), BCP-47 locale
+│   │   │   ├── use-clinical-ai.ts     # Phase 3.5 — SOAP/ICD/discharge mutations + debounced drug-interactions query
 │   │   │   └── use-feature-flags.ts   # useFeatureFlags
 │   │   │
 │   │   ├── stores/
@@ -278,9 +285,14 @@ Login → POST /auth/login → { access_token, refresh_token }
 - Cancel appointments with one click
 
 ### Doctor Consultation Workspace (`/doctor/consultation/[appointmentId]`)
-The most complex page. Two-column layout:
+The most complex page. Two-column layout, with Phase 3.5 AI assist woven through both columns:
 - **Left**: 4-tab SOAP editor (Subjective/Objective/Assessment/Plan) with auto-save (500ms debounce), vitals form (6 fields), diagnosis + ICD-10
+  - **"Summarise SOAP"** button in the SOAP card header → dialog with 2-3 sentence digest + key findings + differential diagnoses + Copy action
+  - **"Suggest ICD-10"** button next to the diagnosis input → popover with top-3 codes (code + description + confidence%); Apply copies the chosen code to clipboard
+  - **"Generate discharge summary"** button next to "Complete Consultation" → dialog with summary + meds + follow-up + red flags (red-coloured) + Copy as text
 - **Right**: Prescription writer (dynamic drug rows), lab order form, patient history
+  - **Drug-interaction panel** — auto-fires when ≥2 drugs are present; severity-coloured warnings (major=red, moderate=amber, minor=sky) with reference links + an explicit "absence ≠ safety" notice for unmatched drugs
+- All AI features gated behind `useFeatureFlags().ai_clinical`
 
 ### Admin KPI Dashboard (`/admin`)
 - 8 stat cards with live data from `/admin/dashboard` endpoint
@@ -405,7 +417,7 @@ npm run lint             # ESLint check
 | `/patient/profile` | Patient | Personal + medical info |
 | `/doctor` | Doctor | Today's queue + stat cards |
 | `/doctor/appointments` | Doctor | Full list + status transitions |
-| `/doctor/consultation/[id]` | Doctor | SOAP workspace |
+| `/doctor/consultation/[id]` | Doctor | SOAP workspace + **Phase 3.5** clinical AI (summarise SOAP, suggest ICD-10, drug interactions, discharge summary) |
 | `/doctor/patients` | Doctor | Search + patient table |
 | `/doctor/patients/[id]` | Doctor | History tabs + **TagManager** + **RiskFlagsCard** |
 | `/doctor/profile` | Doctor | Profile |

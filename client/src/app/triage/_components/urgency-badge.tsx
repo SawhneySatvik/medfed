@@ -1,24 +1,32 @@
-import { AlertTriangle, Calendar, Siren } from "lucide-react";
+import { AlertTriangle, Calendar, Siren, type LucideIcon } from "lucide-react";
 
 import type { Urgency } from "@/lib/types";
 
 const STYLES: Record<
   Urgency,
-  { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
+  {
+    label: string;
+    pill: string;
+    glow: string;
+    icon: LucideIcon;
+  }
 > = {
   EMERGENCY: {
     label: "Emergency",
-    className: "bg-red-100 text-red-900 border-red-200",
+    pill: "bg-gradient-to-br from-rose-500 to-red-600 text-white ring-1 ring-inset ring-white/15",
+    glow: "shadow-md shadow-red-500/25",
     icon: Siren,
   },
   URGENT: {
     label: "Urgent",
-    className: "bg-amber-100 text-amber-900 border-amber-200",
+    pill: "bg-gradient-to-br from-amber-400 to-amber-600 text-white ring-1 ring-inset ring-white/15",
+    glow: "shadow-md shadow-amber-500/25",
     icon: AlertTriangle,
   },
   ROUTINE: {
     label: "Routine",
-    className: "bg-emerald-100 text-emerald-900 border-emerald-200",
+    pill: "bg-gradient-to-br from-emerald-500 to-emerald-700 text-white ring-1 ring-inset ring-white/15",
+    glow: "shadow-md shadow-emerald-600/20",
     icon: Calendar,
   },
 };
@@ -28,9 +36,9 @@ export function UrgencyBadge({ urgency }: { urgency: Urgency }) {
   const Icon = style.icon;
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${style.className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${style.pill} ${style.glow}`}
     >
-      <Icon className="h-3 w-3" />
+      <Icon className="h-3 w-3" strokeWidth={2.5} />
       {style.label}
     </span>
   );

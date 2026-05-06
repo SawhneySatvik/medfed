@@ -503,9 +503,51 @@ export interface NearestFacility {
   maps_directions_url: string;
 }
 
+/* ── Clinical AI (Phase 3.5) ──────────────────────────── */
+
+export interface SoapSummary {
+  summary: string;
+  key_findings: string[];
+  differential_diagnoses?: string[];
+}
+
+export interface IcdSuggestion {
+  code: string;
+  description: string;
+  confidence: number;
+}
+
+export interface IcdSuggestResponse {
+  suggestions: IcdSuggestion[];
+  notes?: string;
+}
+
+export interface DischargeSummary {
+  summary: string;
+  medications_at_discharge: string[];
+  follow_up_instructions: string[];
+  red_flags: string[];
+}
+
+export type DrugInteractionSeverity = "major" | "moderate" | "minor";
+
+export interface DrugInteraction {
+  drug_a: string;
+  drug_b: string;
+  severity: DrugInteractionSeverity;
+  description: string;
+  references_url?: string | null;
+}
+
+export interface DrugInteractionsResponse {
+  items: DrugInteraction[];
+  unmatched_drugs: string[];
+}
+
 /* ── Feature Flags ───────────────────────────────── */
 export interface FeatureFlags {
   ai_triage: boolean;
+  ai_clinical: boolean;
   federated_learning: boolean;
   firebase_notifications: boolean;
   redis_cache: boolean;

@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useMemo, useRef } from "react";
-import { AlertCircle, RotateCcw } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  RotateCcw,
+  Sparkles,
+  Stethoscope,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +43,20 @@ const SUGGESTED_PROMPTS: Record<string, string[]> = {
   ],
 };
 
+const HERO_COPY: Record<string, { title: string; sub: string; chips: string }> =
+  {
+    en: {
+      title: "How can we help today?",
+      sub: "Describe your symptoms — we'll tell you how soon you should see a clinician and where to go.",
+      chips: "Try one of these",
+    },
+    hi: {
+      title: "हम कैसे मदद कर सकते हैं?",
+      sub: "अपने लक्षण नीचे टाइप करें — हम तुरंत बताएँगे कि कितनी जल्दी डॉक्टर से मिलना चाहिए।",
+      chips: "इनमें से एक आज़माएँ",
+    },
+  };
+
 export function ChatShell() {
   const triage = useTriage();
   const isStreaming = triage.status === "streaming";
@@ -44,10 +64,8 @@ export function ChatShell() {
 
   const suggestions =
     SUGGESTED_PROMPTS[triage.language] ?? SUGGESTED_PROMPTS.en;
+  const hero = HERO_COPY[triage.language] ?? HERO_COPY.en;
 
-  // Resolve the BCP-47 locale for the chosen language so the speech
-  // recogniser uses the right model. The languages query is shared
-  // with LanguagePicker so this hits the cache.
   const { data: languages } = useQuery({
     queryKey: queryKeys.triage.languages,
     queryFn: getLanguages,
@@ -62,9 +80,6 @@ export function ChatShell() {
     );
   }, [languages, triage.language]);
 
-  // Track the user's coords (provided by FacilityList → useGeolocation)
-  // so subsequent chat sends include them. Held in a ref because we
-  // only read it at submit time and want zero re-renders.
   const coordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const onLocationKnown = useCallback((lat: number, lng: number) => {
     coordsRef.current = { lat, lng };
@@ -82,7 +97,7 @@ export function ChatShell() {
   );
 
   return (
-    <div className="flex h-full min-h-[calc(100vh-9rem)] flex-col gap-3">
+    <div className="flex h-full min-h-[calc(100vh-12rem)] flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <LanguagePicker
           value={triage.language}
@@ -95,9 +110,9 @@ export function ChatShell() {
             variant="ghost"
             size="sm"
             onClick={triage.reset}
-            className="text-xs"
+            className="h-8 text-xs text-muted-foreground hover:text-foreground"
           >
-            <RotateCcw className="mr-1 h-3 w-3" />
+            <RotateCcw className="mr-1.5 h-3 w-3" />
             New conversation
           </Button>
         )}
@@ -105,12 +120,14 @@ export function ChatShell() {
 
       <DisclaimerBanner />
 
-      <div className="flex-1 overflow-y-auto rounded-lg border bg-background/40 p-2 sm:p-4">
+      <div className="flex-1 overflow-y-auto rounded-2xl border border-border/60 bg-card/40 p-3 shadow-[0_1px_0_0_rgba(255,255,255,0.6)_inset,0_8px_24px_-12px_rgba(15,23,42,0.08)] backdrop-blur-sm sm:p-5">
         {hasMessages ? (
           <MessageList messages={triage.messages} />
         ) : (
           <EmptyState
-            language={triage.language}
+            title={hero.title}
+            subtitle={hero.sub}
+            chipsLabel={hero.chips}
             suggestions={suggestions}
             onPick={handleSend}
           />
@@ -118,7 +135,7 @@ export function ChatShell() {
       </div>
 
       {triage.errorMessage && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <p className="flex-1 leading-snug">{triage.errorMessage}</p>
           {(() => {
@@ -130,7 +147,7 @@ export function ChatShell() {
               <button
                 type="button"
                 onClick={() => handleSend(lastUserText)}
-                className="shrink-0 rounded border border-destructive/40 px-2 py-0.5 text-[11px] font-medium hover:bg-destructive/15"
+                className="shrink-0 rounded-md border border-destructive/40 bg-background/60 px-2 py-0.5 text-[11px] font-medium hover:bg-destructive/10"
               >
                 Retry
               </button>
@@ -156,38 +173,58 @@ export function ChatShell() {
   );
 }
 
-function EmptyState({
-  language,
-  suggestions,
-  onPick,
-}: {
-  language: string;
+interface EmptyStateProps {
+  title: string;
+  subtitle: string;
+  chipsLabel: string;
   suggestions: string[];
   onPick: (text: string) => void;
-}) {
+}
+
+function EmptyState({
+  title,
+  subtitle,
+  chipsLabel,
+  suggestions,
+  onPick,
+}: EmptyStateProps) {
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-4 py-8 text-center">
-      <h1 className="font-heading text-xl font-semibold tracking-tight sm:text-2xl">
-        {language === "hi"
-          ? "हम कैसे मदद कर सकते हैं?"
-          : "How can we help today?"}
-      </h1>
-      <p className="text-sm text-muted-foreground">
-        {language === "hi"
-          ? "अपने लक्षण नीचे टाइप करें — हम आपको तुरंत बताएँगे कि कितनी जल्दी डॉक्टर से मिलना चाहिए।"
-          : "Describe your symptoms below — we'll tell you how soon you should see a clinician."}
-      </p>
-      <div className="grid w-full gap-2">
-        {suggestions.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => onPick(s)}
-            className="rounded-md border bg-card px-3 py-2 text-left text-sm transition hover:bg-accent"
-          >
-            {s}
-          </button>
-        ))}
+    <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center gap-7 py-10 text-center sm:py-16">
+      <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 shadow-lg shadow-teal-700/20 ring-1 ring-inset ring-white/15">
+        <Stethoscope className="h-7 w-7 text-white" strokeWidth={2} />
+        <span
+          aria-hidden
+          className="absolute -inset-1 rounded-3xl bg-teal-400/25 blur-xl"
+        />
+      </div>
+
+      <div className="space-y-3">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          {title}
+        </h1>
+        <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
+          {subtitle}
+        </p>
+      </div>
+
+      <div className="w-full space-y-2.5">
+        <div className="flex items-center justify-center gap-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+          <Sparkles className="h-3 w-3" />
+          {chipsLabel}
+        </div>
+        <div className="grid w-full gap-2">
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => onPick(s)}
+              className="group flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-left text-sm shadow-sm transition-all hover:-translate-y-px hover:border-teal-200 hover:bg-teal-50/40 hover:shadow-md"
+            >
+              <span className="leading-snug text-foreground/90">{s}</span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-all group-hover:translate-x-0.5 group-hover:text-teal-700" />
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

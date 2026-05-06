@@ -1,5 +1,6 @@
 "use client";
 
+import { Globe2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -32,19 +33,24 @@ export function LanguagePicker({ value, onChange, disabled }: LanguagePickerProp
   });
 
   if (isLoading) {
-    return <Skeleton className="h-9 w-44" />;
+    return <Skeleton className="h-9 w-44 rounded-full" />;
   }
 
   const languages = data && data.length > 0 ? data : FALLBACK;
 
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className="h-9 w-44">
+      <SelectTrigger className="h-9 w-auto min-w-[11rem] gap-2 rounded-full border-border/70 bg-card pl-3 pr-3 text-[13px] font-medium shadow-sm transition-colors hover:border-teal-300 hover:bg-teal-50/40 focus:ring-teal-500/20 data-[state=open]:border-teal-300 data-[state=open]:bg-teal-50/40">
+        <Globe2 className="h-3.5 w-3.5 text-teal-700" strokeWidth={2.25} />
         <SelectValue placeholder="Pick language" />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className="rounded-xl">
         {languages.map((lang) => (
-          <SelectItem key={lang.code} value={lang.code}>
+          <SelectItem
+            key={lang.code}
+            value={lang.code}
+            className="rounded-md"
+          >
             {lang.name}
           </SelectItem>
         ))}

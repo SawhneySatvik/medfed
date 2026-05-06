@@ -32,6 +32,13 @@ import { createPrescription } from "@/lib/api/prescriptions";
 import { createLabOrder } from "@/lib/api/labs";
 import type { Consultation, PrescriptionItem, LabOrder } from "@/lib/types";
 
+// Phase 3.5 — clinical AI components
+import { SoapSummaryButton } from "./_components/soap-summary-button";
+import { IcdSuggestButton } from "./_components/icd-suggest-button";
+import { DischargeSummaryButton } from "./_components/discharge-summary-button";
+import { DrugInteractionPanel } from "./_components/drug-interaction-panel";
+import { toast } from "sonner";
+
 interface VitalsState {
   bp_systolic: string;
   bp_diastolic: string;
@@ -373,10 +380,11 @@ export default function ConsultationWorkspace() {
         <div className="space-y-6 lg:col-span-3">
           {/* SOAP Tabs */}
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <CardTitle className="font-heading text-lg">
                 SOAP Notes
               </CardTitle>
+              <SoapSummaryButton consultationId={consultation?.id ?? null} />
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="subjective">
@@ -484,8 +492,20 @@ export default function ConsultationWorkspace() {
 
           {/* Diagnosis */}
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <CardTitle className="font-heading text-lg">Diagnosis</CardTitle>
+              <IcdSuggestButton
+                diagnosisText={diagnosis}
+                onApply={(code, description) => {
+                  // MVP: copy the chosen code to clipboard so the doctor can
+                  // paste it. A future polish swaps this for an editable
+                  // ICD-10 list with autosave.
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    navigator.clipboard.writeText(`${code} — ${description}`);
+                  }
+                  toast.success(`Copied ${code} to clipboard`);
+                }}
+              />
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-1.5">
@@ -519,21 +539,26 @@ export default function ConsultationWorkspace() {
             </CardContent>
           </Card>
 
-          {/* Complete button */}
+          {/* Complete + AI-drafted discharge summary */}
           {!isCompleted && (
-            <Button
-              size="lg"
-              className="w-full"
-              disabled={completeMutation.isPending}
-              onClick={handleComplete}
-            >
-              {completeMutation.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-              )}
-              Complete Consultation
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                size="lg"
+                className="flex-1"
+                disabled={completeMutation.isPending}
+                onClick={handleComplete}
+              >
+                {completeMutation.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                )}
+                Complete Consultation
+              </Button>
+              <DischargeSummaryButton
+                consultationId={consultation?.id ?? null}
+              />
+            </div>
           )}
         </div>
 
@@ -641,6 +666,11 @@ export default function ConsultationWorkspace() {
                   Prescription saved successfully
                 </p>
               )}
+
+              {/* Phase 3.5 — pairwise drug-interaction check on every edit. */}
+              <DrugInteractionPanel
+                drugNames={drugs.map((d) => d.drug_name)}
+              />
             </CardContent>
           </Card>
 

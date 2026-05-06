@@ -27,29 +27,26 @@ export function Composer({
   sttLocale,
 }: ComposerProps) {
   const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const speech = useSpeechRecognition({
     locale: sttLocale,
     onFinalTranscript: (final) => {
-      // Append (with a space) so a partial typed message isn't clobbered.
       setText((prev) => (prev ? `${prev.trimEnd()} ${final}` : final));
     },
   });
 
-  // Auto-grow the textarea up to ~5 rows.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [text, speech.transcript]);
 
-  // Show interim transcript inline beneath the textarea while listening.
   const interim =
     speech.listening && speech.transcript ? speech.transcript : "";
 
-  // Surface speech errors as toasts (only when a new error string lands).
   const lastErrorRef = useRef<string | null>(null);
   useEffect(() => {
     if (speech.error && speech.error !== lastErrorRef.current) {
@@ -59,7 +56,6 @@ export function Composer({
     if (!speech.error) lastErrorRef.current = null;
   }, [speech.error]);
 
-  // Stop listening if the user starts streaming a chat reply.
   useEffect(() => {
     if (disabled && speech.listening) speech.stop();
   }, [disabled, speech]);
@@ -78,13 +74,23 @@ export function Composer({
     else speech.start();
   };
 
+  const canSend = text.trim().length > 0 && !disabled;
+
   return (
-    <div className="rounded-2xl border bg-card p-2 shadow-sm">
+    <div
+      className={`group relative rounded-2xl border bg-card p-2.5 shadow-sm transition-all ${
+        focused
+          ? "border-teal-300 shadow-md shadow-teal-700/10 ring-2 ring-teal-500/15"
+          : "border-border/70 hover:border-border"
+      }`}
+    >
       <div className="flex items-end gap-2">
         <Textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -97,15 +103,15 @@ export function Composer({
                 ? "सुन रहे हैं…"
                 : "Listening…"
               : language === "hi"
-                ? "अपने लक्षण बताएं… (Enter to send, Shift+Enter for newline)"
+                ? "अपने लक्षण बताएं… (Enter भेजें, Shift+Enter नई पंक्ति)"
                 : "Describe your symptoms… (Enter to send, Shift+Enter for newline)"
           }
           rows={1}
           maxLength={4000}
           disabled={disabled}
-          className="min-h-9 resize-none border-none bg-transparent shadow-none focus-visible:ring-0"
+          className="min-h-10 resize-none border-none bg-transparent px-2 py-2 text-[14px] leading-relaxed shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
         />
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
           {speech.supported ? (
             <Button
               type="button"
@@ -113,7 +119,9 @@ export function Composer({
               variant={speech.listening ? "destructive" : "ghost"}
               onClick={toggleMic}
               disabled={disabled}
-              aria-label={speech.listening ? "Stop voice input" : "Start voice input"}
+              aria-label={
+                speech.listening ? "Stop voice input" : "Start voice input"
+              }
               title={
                 speech.listening
                   ? "Stop voice input"
@@ -121,11 +129,11 @@ export function Composer({
                     ? "बोलकर बताएँ"
                     : "Speak your message"
               }
-              className={
+              className={`h-9 w-9 rounded-xl transition-all ${
                 speech.listening
                   ? "animate-pulse"
-                  : ""
-              }
+                  : "text-muted-foreground hover:bg-teal-50 hover:text-teal-700"
+              }`}
             >
               {speech.listening ? (
                 <MicOff className="h-4 w-4" />
@@ -139,8 +147,9 @@ export function Composer({
               size="icon"
               variant="ghost"
               disabled
-              aria-label="Voice input not supported in this browser"
-              title="Voice input not supported"
+              aria-label="Voice input not supported"
+              title="Voice input not supported in this browser"
+              className="h-9 w-9 rounded-xl"
             >
               <Mic className="h-4 w-4 opacity-40" />
             </Button>
@@ -152,16 +161,22 @@ export function Composer({
               variant="destructive"
               aria-label="Stop"
               onClick={onStop}
+              className="h-9 w-9 rounded-xl shadow-sm"
             >
-              <Square className="h-4 w-4" />
+              <Square className="h-3.5 w-3.5 fill-current" />
             </Button>
           ) : (
             <Button
               type="button"
               size="icon"
               aria-label="Send"
-              disabled={!text.trim() || disabled}
+              disabled={!canSend}
               onClick={submit}
+              className={`h-9 w-9 rounded-xl shadow-sm transition-all ${
+                canSend
+                  ? "bg-gradient-to-br from-teal-600 to-teal-700 text-white hover:from-teal-500 hover:to-teal-600 hover:shadow-md"
+                  : ""
+              }`}
             >
               <Send className="h-4 w-4" />
             </Button>
