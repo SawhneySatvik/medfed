@@ -544,6 +544,107 @@ export interface DrugInteractionsResponse {
   unmatched_drugs: string[];
 }
 
+/* ── FL Demo (Phase 3.6) ──────────────────────────── */
+export type DemoStrategy = "fedavg" | "fedprox";
+export type DemoRunStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export type DemoConfusion = [[number, number], [number, number]];
+
+export interface DemoPartition {
+  client_id: number;
+  label: string;
+  n_total: number;
+  n_train: number;
+  n_val: number;
+  n_positive: number;
+  n_negative: number;
+  positive_rate: number;
+  age_min: number;
+  age_max: number;
+  glucose_mean: number;
+}
+
+export interface DemoDataset {
+  feature_names: string[];
+  total_rows: number;
+  positive_rate: number;
+  train_size: number;
+  test_size: number;
+  num_clients: number;
+  partition_strategy: string;
+  partitions: DemoPartition[];
+}
+
+export interface DemoBaseline {
+  accuracy: number;
+  f1: number;
+  precision: number;
+  recall: number;
+  loss: number;
+  confusion: DemoConfusion;
+  num_epochs: number;
+  train_size: number;
+  test_size: number;
+}
+
+export interface DemoFinalMetrics {
+  accuracy: number;
+  f1: number;
+  precision: number;
+  recall: number;
+  loss: number;
+  confusion: DemoConfusion;
+  n_test: number;
+}
+
+export interface DemoRun {
+  id: number;
+  kind: string;
+  strategy: DemoStrategy;
+  status: DemoRunStatus;
+  num_rounds: number;
+  local_epochs: number;
+  learning_rate: number;
+  batch_size: number;
+  fedprox_mu: number | null;
+  num_clients: number;
+  seed: number;
+  partition_strategy: string;
+  partition_summary: DemoPartition[] | null;
+  final_metrics: DemoFinalMetrics | null;
+  error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface DemoRunRound {
+  id: number;
+  demo_run_id: number;
+  round_num: number;
+  /** -1 = global aggregate row; 0..N-1 = per-client rows. */
+  client_id: number;
+  num_examples: number;
+  train_loss: number | null;
+  val_loss: number | null;
+  val_accuracy: number | null;
+  val_f1: number | null;
+}
+
+export interface DemoRunCreateInput {
+  strategy: DemoStrategy;
+  num_rounds?: number;
+  local_epochs?: number;
+  learning_rate?: number;
+  batch_size?: number;
+  fedprox_mu?: number;
+}
+
 /* ── Feature Flags ───────────────────────────────── */
 export interface FeatureFlags {
   ai_triage: boolean;

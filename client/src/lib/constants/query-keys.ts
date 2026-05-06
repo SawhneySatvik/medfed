@@ -96,4 +96,11 @@ export const queryKeys = {
       urgency: string | null,
     ) => ["triage", "nearest-facilities", lat, lng, urgency] as const,
   },
+  demoFl: {
+    dataset: ["demo-fl", "dataset"] as const,
+    baseline: ["demo-fl", "baseline"] as const,
+    runs: ["demo-fl", "runs"] as const,
+    run: (id: number) => ["demo-fl", "run", id] as const,
+    runRounds: (id: number) => ["demo-fl", "run", id, "rounds"] as const,
+  },
 } as const;

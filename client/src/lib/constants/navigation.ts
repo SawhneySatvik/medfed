@@ -14,6 +14,7 @@ import {
   Tags,
   PieChart,
   Brain,
+  Sparkles,
 } from "lucide-react";
 
 export interface NavItem {
@@ -38,6 +39,7 @@ export const navigationByRole: Record<string, NavItem[]> = {
     { label: "Disease Tags", href: "/superadmin/disease-tags", icon: Tags },
     { label: "Cohorts", href: "/superadmin/cohorts", icon: PieChart },
     { label: "FL Training", href: "/superadmin/training-jobs", icon: Brain },
+    { label: "FL Demo", href: "/superadmin/demo", icon: Sparkles },
   ],
   patient: [
     { label: "Dashboard", href: "/patient", icon: LayoutDashboard },
