@@ -6,6 +6,7 @@ from app.models.admission import Admission  # noqa: F401
 from app.models.appointment import Appointment  # noqa: F401
 from app.models.bed import Bed  # noqa: F401
 from app.models.consultation import Consultation  # noqa: F401
+from app.models.demo_run import DemoRun, DemoRunRound  # noqa: F401
 from app.models.disease_tag import DiseaseTag  # noqa: F401
 from app.models.doctor import Doctor, DoctorSchedule  # noqa: F401
 from app.models.drug_interaction_rule import DrugInteractionRule  # noqa: F401
